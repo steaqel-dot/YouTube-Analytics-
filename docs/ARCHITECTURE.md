@@ -1,7 +1,30 @@
 # KAIRO ANALYTICS — техническая архитектура
 
-> Статус: **проект архитектуры (v0.1)**. Ничего из описанного ещё не развёрнуто.
-> Ни одна миграция не применялась, ни один файл/объект в Supabase не изменён.
+> Статус: **проект архитектуры (v0.2)**. Создан пустой Supabase-проект `kairo-analytics`;
+> миграции ещё не применялись. Проект `taufik` не изменялся.
+
+## Принятые решения (12.12.2026)
+
+| Вопрос | Решение |
+|---|---|
+| Supabase | **Отдельный проект** `kairo-analytics`, ref `mikqsmpzwvsvccciffpa`, eu-central-1, план Free. URL: `https://mikqsmpzwvsvccciffpa.supabase.co` |
+| Хостинг Mini App | **GitHub Pages** из этого репозитория (репозиторий публичный → весь код открыт; поэтому в репозитории **никогда** нет секретов, Telegram ID, ID канала и данных аналитики). Адрес: `https://steaqel-dot.github.io/YouTube-Analytics-/`. Pages не умеет SPA-fallback → в приложении hash-роутинг (`#/video/...`) |
+| Монетизация | Неизвестна → запрашиваем scope `yt-analytics-monetary.readonly` и **определяем автоматически** пробой: если доходные метрики отдают ошибку — раздел «Доход» показывает «Канал не монетизирован / данные недоступны» |
+| Google-аккаунт | Личный (не бренд-аккаунт) |
+| Бюджет | **Ноль затрат.** Платный LLM не используется. «AI-аналитик» v1 = детерминированный движок инсайтов (правила + статистика: аномалии, тренды, сравнение с медианой канала, прогнозы). Подключение LLM — опционально позже, отдельным решением |
+| Часовой пояс | `Asia/Almaty` (UTC+5) для отчётов и UI; границы суток YouTube Analytics — тихоокеанское время, это указывается в UI |
+| Комментарии | По умолчанию **не сохраняем тексты**, только счётчики. Включается переключателем в настройках позже |
+
+### Бесплатные лимиты и риски (честно)
+- **Supabase Free:** 500 МБ БД (по оценке — хватит на годы истории одного канала),
+  500 тыс. вызовов Edge Functions/мес (cron каждые 5 мин ≈ 9 тыс.), **нет автоматических бэкапов**,
+  **проект приостанавливается после ~7 дней неактивности**. Учитывается ли активность от собственного
+  `pg_cron` — **[проверить]**. Страховка: бесплатный scheduled workflow GitHub Actions раз в сутки
+  вызывает health-эндпоинт `api` (внешний трафик). Бэкап: еженедельная выгрузка ключевых таблиц
+  в приватное хранилище — отдельная задача Фазы 11 (не в публичный репозиторий!).
+- **Google APIs:** бесплатно в пределах квоты (10 000 ед./сутки Data API).
+- **GitHub Pages / Actions:** бесплатно для публичного репозитория.
+- **Telegram Bot API:** бесплатно.
 > Все утверждения о возможностях YouTube API, помеченные **[проверить]**, должны быть
 > подтверждены пробными запросами к реальному каналу на Фазе 0 — до того, как UI начнёт
 > их показывать.
@@ -101,11 +124,11 @@
 | Графики | Apache ECharts (tree-shaken) | линии, области, heatmap, воронки, кривые удержания |
 | Данные на клиенте | TanStack Query | кеш, ретраи, фоновые обновления |
 | Telegram SDK | `@telegram-apps/sdk-react` (или `window.Telegram.WebApp`) | BackButton, haptics, safe area, theme, `openLink` |
-| Хостинг фронтенда | Cloudflare Pages (или Vercel) с автодеплоем из GitHub | HTTPS, preview-ссылки, открываются на iPhone |
+| Хостинг фронтенда | GitHub Pages, деплой GitHub Actions (`actions/deploy-pages`) | бесплатно, HTTPS |
 | Backend | Supabase Edge Functions (Deno, TypeScript) | рядом с БД, секреты на сервере |
 | БД | Supabase Postgres 17, схема `kairo` | |
 | Планировщик | `pg_cron` + `pg_net` → вызов `sync-worker` с секретным заголовком | уже знакомый паттерн |
-| AI | Claude API (`@anthropic-ai/sdk`), модель `claude-opus-5-5`, Messages API + tool use | инструменты = SQL-запросы к своей БД |
+| «AI»-аналитик v1 | Детерминированный движок инсайтов в Edge Function (без LLM, бесплатно) | LLM — опционально позже |
 | CI/CD | GitHub Actions: lint/typecheck/test; деплой Edge Functions через Supabase CLI | разработка полностью с iPhone через Claude Code |
 
 > Почему фронтенд не отдаётся из Edge Function: Supabase на стандартных доменах
@@ -282,6 +305,11 @@
 | 403 `forbidden` на доходных метриках | `metric_availability = requires_monetization/scope` |
 
 ### 4.6 `ai-analyst`
+
+> **v1 (бесплатно):** движок инсайтов без LLM — правила и статистика поверх таблиц `kairo`,
+> результат пишется в `ai_insights` с доказательствами (`evidence`). Описание ниже — вариант
+> с LLM на будущее, включается только по отдельному решению владельца.
+
 - Claude API, модель `claude-opus-5-5`, адаптивное мышление, стриминг ответа в Mini App.
 - **Модель не получает «сырых» доступов и не придумывает числа:** ей даются только
   инструменты-функции, выполняющие заранее написанные параметризованные запросы к схеме `kairo`
@@ -367,7 +395,7 @@
 ```sql
 kairo.app_settings (                -- одна строка
   id smallint primary key default 1 check (id = 1),
-  timezone text not null default 'Europe/Moscow',
+  timezone text not null default 'Asia/Almaty',
   report_daily_enabled bool default true,  report_daily_time time default '09:00',
   report_weekly_enabled bool default true, report_weekly_dow smallint default 1,
   report_monthly_enabled bool default true,
@@ -592,8 +620,8 @@ kairo.reports (
    - YouTube Reporting API
 3. **Google Auth Platform → Branding / Audience (OAuth consent screen):**
    - User type: **External**; название `KAIRO Analytics`, support email, developer email.
-   - **Data access (Scopes):** добавить `youtube.readonly`, `yt-analytics.readonly`
-     (и `yt-analytics-monetary.readonly`, если канал монетизирован).
+   - **Data access (Scopes):** добавить `youtube.readonly`, `yt-analytics.readonly`,
+     `yt-analytics-monetary.readonly` (монетизация определится автоматически).
    - **Test users:** добавить Google-аккаунт владельца канала.
    - **Важно:** в статусе *Testing* refresh-токены для внешних приложений истекают через
      **7 дней** → постоянная синхронизация сломается. Для личного использования переведите
@@ -606,15 +634,15 @@ kairo.reports (
 5. Client ID и Client Secret **не присылайте в чат** — внесите их в
    Supabase Dashboard → Edge Functions → Secrets (см. раздел 9).
 6. **Quotas:** убедиться, что у YouTube Data API v3 лимит 10 000 ед./сутки.
-7. Если KAIRO WORLD — **бренд-аккаунт**, при подключении выбрать именно его в списке
-   аккаунтов/каналов Google. Backend проверит `channel_id` и откажет, если подключён не тот канал.
+7. Канал на личном аккаунте — при подключении выбрать этот аккаунт. Backend проверит
+   `channel_id` и откажет, если подключён не тот канал.
 
 ## 9. Настройки Telegram
 
 1. **@BotFather → /newbot** → новый бот (например, `KairoAnalyticsBot`). Не использовать
    бот ресторана. Токен — сразу в секреты Supabase, не в чат.
 2. **@BotFather → /mybots → бот → Bot Settings → Configure Mini App → Enable** →
-   URL фронтенда (Cloudflare Pages). Опционально **/newapp** для ссылки вида `t.me/<bot>/<app>`.
+   URL фронтенда `https://steaqel-dot.github.io/YouTube-Analytics-/`. Опционально **/newapp** для ссылки вида `t.me/<bot>/<app>`.
 3. **Menu Button** → «KAIRO» → тот же URL.
 4. `/setprivacy` — оставить включённым; `/setjoingroups` → Disable (бот только для лички).
 5. Узнать свой Telegram ID (например, бот после первого деплоя в dev-режиме отвечает на
@@ -635,7 +663,6 @@ kairo.reports (
 | `EXPECTED_CHANNEL_ID` | ID канала KAIRO WORLD (`UC...`) |
 | `TOKEN_ENCRYPTION_KEY` | 32 случайных байта, base64 |
 | `CRON_SECRET` | случайная строка |
-| `ANTHROPIC_API_KEY` | console.anthropic.com (отдельный биллинг) |
 | `MINIAPP_ORIGIN` | домен фронтенда, для CORS |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | выставляются Supabase автоматически |
 
@@ -648,7 +675,7 @@ kairo.reports (
 
 | Фаза | Содержание | Критерий готовности |
 |---|---|---|
-| **0. Решения и окружение** | Отдельный Supabase-проект; Google Cloud; бот; Cloudflare Pages; секреты; GitHub Actions | все секреты заданы; бот отвечает |
+| **0. Решения и окружение** | Отдельный Supabase-проект; Google Cloud; бот; GitHub Pages; секреты; GitHub Actions | все секреты заданы; бот отвечает |
 | **1. Фундамент** | Миграция схемы `kairo` (аддитивная), `_shared` (auth, crypto, retry), функция `api` с `/me`, каркас Mini App + AuthGate, дизайн-токены | Mini App открывается из бота; поддельный/чужой `initData` → 403 (тесты) |
 | **2. OAuth** | `oauth-google` start/callback, PKCE, шифрование, refresh single-flight, disconnect, экран «Подключение» | реальный канал подключён; токен обновляется; отзыв доступа корректно обработан |
 | **3. Проба доступности** | Скрипт-проба всех метрик/измерений на вашем канале → `metric_availability` + `docs/METRICS.md` | таблица доступности заполнена реальными ответами API |
@@ -657,15 +684,15 @@ kairo.reports (
 | **6. Дашборд v1** | Overview, Content, Video detail, сравнение периодов | все цифры с источником и свежестью |
 | **7. Дашборд v2** | Audience, Traffic, Revenue (если доступно), Reporting API (показы/CTR — если доступно) | недоступное явно помечено |
 | **8. Прогнозы и алерты** | Holt-Winters, бэктест, аномалии, уведомления в бот | MAPE на бэктесте показан в UI |
-| **9. AI-аналитик** | `ai-analyst` с инструментами, чат, инсайты с доказательствами | ответы ссылаются только на данные инструментов |
+| **9. Аналитик-инсайты** | Движок правил и статистики (без LLM), экран инсайтов с доказательствами | каждый инсайт ссылается на конкретные строки данных |
 | **10. Автоотчёты** | Ежедневный/еженедельный/ежемесячный отчёт в Telegram, архив | 2 недели доставки по расписанию |
 | **11. Укрепление** | Security review, advisors Supabase, бэкапы, ротация ключа, нагрузочные сценарии | чек-лист безопасности закрыт |
 
 ### Как это разрабатывается с iPhone
 - Вы ставите задачи Claude Code (облачные сессии) → код коммитится в GitHub в ветку
   `claude/...` → GitHub Actions проверяют типы и тесты.
-- Фронтенд: Cloudflare Pages собирает каждый пуш и даёт preview-URL, который можно открыть
-  в Safari или подставить в бота для тестов.
+- Фронтенд: GitHub Actions собирает и публикует на GitHub Pages после слияния в `main`
+  (preview-окружений у Pages нет; для проверки до слияния — ручной запуск workflow).
 - Edge Functions: деплой через Supabase MCP-инструменты из сессии Claude или через
   workflow `deploy-functions.yml` (нужен `SUPABASE_ACCESS_TOKEN` в GitHub Secrets).
 - Миграции БД: только после вашего явного «да», только аддитивные; перед любой
@@ -673,14 +700,8 @@ kairo.reports (
 
 ---
 
-## 11. Открытые решения (нужен ваш ответ)
+## 11. Открытые решения
 
-1. **Supabase:** новый отдельный проект `kairo-analytics` (рекомендую) или схема `kairo`
-   внутри существующего ресторанного проекта `taufik`?
-2. **Хостинг Mini App:** Cloudflare Pages (рекомендую) или Vercel?
-3. **Монетизация:** канал KAIRO WORLD в Партнёрской программе YouTube? (определяет scope дохода)
-4. **Бренд-аккаунт:** канал привязан к личному Google-аккаунту или к бренд-аккаунту?
-5. **AI-аналитик:** готовы ли завести ключ Claude API (отдельная оплата по токенам)?
-6. **Часовой пояс** для отчётов и границ «дня» (YouTube Analytics считает сутки по
-   тихоокеанскому времени — это будет явно указано в UI).
-7. **Комментарии:** сохранять ли тексты комментариев для AI-анализа тональности?
+Все решения первого круга приняты (см. начало документа). Осталось:
+1. Разрешение применить первую миграцию `supabase/migrations/20261212190000_kairo_init.sql`
+   в проекте `kairo-analytics`.
