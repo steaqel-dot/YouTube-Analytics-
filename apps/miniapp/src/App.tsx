@@ -40,8 +40,8 @@ export function App() {
   const [auth, setAuth] = useState<AuthState>({ kind: "loading" });
   const [tab, setTab] = useHashTab();
 
-  const load = useCallback(async () => {
-    setAuth({ kind: "loading" });
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setAuth({ kind: "loading" });
     try {
       const me = await apiGet<MeResponse>("/me");
       setAuth({ kind: "ok", me });
@@ -52,6 +52,15 @@ export function App() {
 
   useEffect(() => {
     if (inTelegram) void load();
+  }, [inTelegram, load]);
+
+  // Returning from Safari after Google sign-in: refresh state silently.
+  useEffect(() => {
+    const on = () => {
+      if (document.visibilityState === "visible" && inTelegram) void load(true);
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
   }, [inTelegram, load]);
 
   if (!inTelegram) return <Landing />;
@@ -75,10 +84,10 @@ export function App() {
         </div>
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-6">
-        {tab === "overview" && <Overview me={me} onOpenSettings={() => setTab("settings")} />}
+        {tab === "overview" && <Overview me={me} />}
         {tab === "content" && <Content me={me} />}
         {tab === "audience" && <Audience me={me} />}
-        {tab === "settings" && <Settings me={me} />}
+        {tab === "settings" && <Settings me={me} onChanged={() => void load(true)} />}
       </main>
       <nav className="safe-bottom grid grid-cols-4 border-t border-line bg-surface/90 pt-2 backdrop-blur">
         {TABS.map((t) => (
@@ -135,7 +144,7 @@ function AuthError({ error, onRetry }: { error: ApiError; onRetry: () => void })
       )}
       {error.code !== "forbidden" && (
         <div className="w-full max-w-xs">
-          <Button variant="ghost" onClick={onRetry}>Повторить</Button>
+          <Button variant="ghost" onClick={() => onRetry()}>Повторить</Button>
         </div>
       )}
       <div className="text-[11px] text-line">код: {error.code}</div>

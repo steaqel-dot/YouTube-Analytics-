@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>KAIRO — подключение YouTube</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0a0f;color:#f2f2f7;
+       font:16px/1.5 -apple-system,system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+  .card{max-width:380px}
+  .logo{width:56px;height:56px;border-radius:16px;margin:0 auto 20px;background:linear-gradient(135deg,#8b5cf6,#22d3ee)}
+  h1{font-size:22px;margin:0 0 10px}
+  p{color:#8e8ea0;margin:0 0 24px}
+  a.btn{display:block;padding:14px;border-radius:12px;background:linear-gradient(135deg,#8b5cf6,#22d3ee);color:#fff;
+        text-decoration:none;font-weight:600}
+  code{color:#4b4b5e;font-size:12px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo"></div>
+  <h1 id="t">…</h1>
+  <p id="d"></p>
+  <a class="btn" href="https://t.me/YouTubeSQbot">Вернуться в Telegram</a>
+  <p style="margin-top:16px"><code id="c"></code></p>
+</div>
+<script>
+  var q = new URLSearchParams(location.search), ok = q.get("status") === "ok", code = q.get("code") || "";
+  var msgs = {
+    access_denied: "Вы отменили вход в Google. Попробуйте ещё раз из приложения.",
+    expired_link: "Ссылка устарела или уже использована. Нажмите «Подключить YouTube» в приложении ещё раз.",
+    missing_scopes: "Нужно разрешить доступ к YouTube и YouTube Analytics. Попробуйте ещё раз и оставьте все галочки.",
+    no_refresh_token: "Google не выдал постоянный доступ. Попробуйте подключиться ещё раз.",
+    no_channel: "В выбранном Google-аккаунте нет YouTube-канала. Выберите аккаунт, где находится KAIRO WORLD.",
+    wrong_channel: "Подключён не тот канал. Выберите аккаунт с каналом KAIRO WORLD.",
+    multiple_channels: "В аккаунте несколько каналов — нужно указать нужный. Напишите разработчику.",
+    server_error: "Ошибка на сервере. Попробуйте ещё раз через минуту."
+  };
+  document.getElementById("t").textContent = ok ? "YouTube подключён" : "Не удалось подключить";
+  document.getElementById("d").textContent = ok
+    ? "Можно закрыть эту страницу и вернуться в приложение KAIRO."
+    : (msgs[code] || "Неизвестная ошибка. Попробуйте ещё раз.");
+  document.getElementById("c").textContent = ok ? "" : "код: " + code;
+</script>
+</body>
+</html>

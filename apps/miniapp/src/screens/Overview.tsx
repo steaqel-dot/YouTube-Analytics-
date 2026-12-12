@@ -1,42 +1,92 @@
-import type { MeResponse } from "../lib/api";
+import { useState } from "react";
+import { ApiError, apiPost, type MeResponse } from "../lib/api";
+import { dateTime, num } from "../lib/format";
+import { haptic, openExternal } from "../lib/telegram";
 import { Badge, Button, Card, MetricTile, SectionTitle } from "../design/ui";
 
-const NOT_CONNECTED = "Подключите YouTube";
+export function ConnectCard({ me }: { me: MeResponse }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const status = me.youtube.status;
 
-export function Overview({ me, onOpenSettings }: { me: MeResponse; onOpenSettings: () => void }) {
+  const connect = async () => {
+    haptic("tap");
+    setBusy(true);
+    setError(null);
+    try {
+      const { url } = await apiPost<{ url: string }>("/connection/start");
+      openExternal(url);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Ошибка");
+      haptic("error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revoked = status === "revoked" || status === "error";
+  return (
+    <Card className="mt-5">
+      <div className="flex items-center justify-between">
+        <div className="font-semibold">{revoked ? "Доступ к YouTube потерян" : "YouTube не подключён"}</div>
+        <Badge tone={revoked ? "bad" : "warn"}>Нужно действие</Badge>
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        {me.setup.google_configured
+          ? "Откроется Safari: войдите в Google-аккаунт с каналом KAIRO WORLD и разрешите доступ на чтение. Потом вернитесь в Telegram."
+          : "Сначала добавьте GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET в секреты Supabase."}
+      </p>
+      {error && <p className="mt-2 text-sm text-bad">{error}</p>}
+      <div className="mt-4">
+        <Button onClick={connect} disabled={busy || !me.setup.google_configured}>
+          {busy ? "Открываю…" : revoked ? "Подключить заново" : "Подключить YouTube"}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+export function Overview({ me }: { me: MeResponse }) {
   const connected = me.youtube.status === "active";
-  const reason = connected ? "Первая синхронизация ещё не выполнена" : NOT_CONNECTED;
+  const snap = me.snapshot;
+  const analyticsReason = connected ? "Появится после загрузки аналитики (следующий этап)" : "Подключите YouTube";
   return (
     <div>
       <div className="mt-2 px-1">
         <div className="text-2xl font-bold">
-          {me.user.first_name ? `Привет, ${me.user.first_name}` : "Привет"}
+          {me.channel?.title ?? (me.user.first_name ? `Привет, ${me.user.first_name}` : "Привет")}
         </div>
-        <div className="mt-1 text-sm text-muted">Сводка канала за последние 28 дней</div>
+        <div className="mt-1 text-sm text-muted">
+          {me.channel?.handle ?? "Сводка канала"}
+        </div>
       </div>
 
-      {!connected && (
-        <Card className="mt-5">
-          <div className="flex items-center justify-between">
-            <div className="font-semibold">YouTube не подключён</div>
-            <Badge tone="warn">Нужно действие</Badge>
+      {!connected && <ConnectCard me={me} />}
+
+      {snap && (
+        <>
+          <SectionTitle hint={dateTime(snap.captured_at, me.settings.timezone)}>Канал сейчас</SectionTitle>
+          <div className="grid grid-cols-3 gap-3">
+            <MetricTile
+              label="Подписчики"
+              value={snap.hidden_subscriber_count ? null : num(snap.subscriber_count)}
+              unavailableReason="Скрыты в настройках канала"
+            />
+            <MetricTile label="Просмотры" value={num(snap.view_count)} />
+            <MetricTile label="Видео" value={num(snap.video_count)} />
           </div>
-          <p className="mt-2 text-sm text-muted">
-            Аналитика появится после подключения канала через Google. Подключение будет доступно на следующем
-            этапе разработки.
+          <p className="mt-2 px-1 text-[11px] text-muted">
+            Источник: YouTube Data API. Число подписчиков YouTube отдаёт округлённым.
           </p>
-          <div className="mt-4">
-            <Button variant="ghost" onClick={onOpenSettings}>Статус системы</Button>
-          </div>
-        </Card>
+        </>
       )}
 
-      <SectionTitle>Ключевые показатели</SectionTitle>
+      <SectionTitle hint="28 дней">Аналитика</SectionTitle>
       <div className="grid grid-cols-2 gap-3">
-        <MetricTile label="Просмотры" unavailableReason={reason} />
-        <MetricTile label="Время просмотра, ч" unavailableReason={reason} />
-        <MetricTile label="Подписчики" unavailableReason={reason} />
-        <MetricTile label="Ср. длительность" unavailableReason={reason} />
+        <MetricTile label="Просмотры" unavailableReason={analyticsReason} />
+        <MetricTile label="Время просмотра, ч" unavailableReason={analyticsReason} />
+        <MetricTile label="Подписки +/−" unavailableReason={analyticsReason} />
+        <MetricTile label="Ср. длительность" unavailableReason={analyticsReason} />
       </div>
 
       <SectionTitle>Охват</SectionTitle>

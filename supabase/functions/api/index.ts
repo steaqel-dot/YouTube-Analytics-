@@ -2,7 +2,10 @@
 // Deployed with verify_jwt = false: authentication is Telegram initData + owner check (see _shared/owner.ts).
 import { corsHeaders, errorResponse, HttpError, json } from "../_shared/http.ts";
 import { requireOwner } from "../_shared/owner.ts";
-import { db } from "../_shared/db.ts";
+import { audit, db } from "../_shared/db.ts";
+import { disconnect, NotConnectedError, oauthConfig, startAuthorization } from "../_shared/google.ts";
+import { fetchMyChannels, syncChannel } from "../_shared/channel.ts";
+import { GoogleApiError } from "../_shared/retry.ts";
 
 function route(req: Request): string {
   // Hosted path looks like /api/<route> (function name first); keep only <route>.
@@ -35,6 +38,11 @@ async function me(req: Request): Promise<Response> {
     select channel_id, title, handle, thumbnails, monetization_status, updated_at
       from kairo.channels order by updated_at desc limit 1`;
   const [settings] = await sql`select timezone from kairo.app_settings where id = 1`;
+  const [snapshot] = channel
+    ? await sql`select captured_at, subscriber_count, view_count, video_count, hidden_subscriber_count
+                  from kairo.channel_snapshots where channel_id = ${channel.channel_id}
+                 order by captured_at desc limit 1`
+    : [];
   return json(req, 200, {
     user: { id: user.id, first_name: user.first_name ?? null, username: user.username ?? null },
     youtube: conn
@@ -47,8 +55,49 @@ async function me(req: Request): Promise<Response> {
       }
       : { status: "not_connected" },
     channel: channel ?? null,
+    snapshot: snapshot ?? null,
     settings: { timezone: settings?.timezone ?? "Asia/Almaty" },
+    setup: { google_configured: oauthConfig().missing.length === 0 },
   });
+}
+
+async function connectionStart(req: Request): Promise<Response> {
+  const user = await requireOwner(req);
+  const cfg = oauthConfig();
+  if (cfg.missing.length) {
+    throw new HttpError(503, "google_not_configured", "Не заданы ключи Google в секретах Supabase", {
+      missing: cfg.missing,
+    });
+  }
+  const url = await startAuthorization(user.id);
+  await audit("oauth_started", user.id);
+  return json(req, 200, { url });
+}
+
+async function connectionDisconnect(req: Request): Promise<Response> {
+  const user = await requireOwner(req);
+  await disconnect();
+  await audit("oauth_disconnected_by_owner", user.id);
+  return json(req, 200, { ok: true });
+}
+
+async function channelRefresh(req: Request): Promise<Response> {
+  await requireOwner(req);
+  try {
+    const [conn] = await db()`select id from kairo.google_connections where status = 'active' limit 1`;
+    const channels = await fetchMyChannels();
+    const expected = Deno.env.get("EXPECTED_CHANNEL_ID")?.trim();
+    const ch = expected ? channels.find((c) => c.id === expected) : channels[0];
+    if (!ch) throw new HttpError(404, "no_channel", "Канал не найден в подключённом аккаунте");
+    await syncChannel(conn?.id ?? null, ch);
+    return json(req, 200, { ok: true });
+  } catch (e) {
+    if (e instanceof NotConnectedError) throw new HttpError(409, "not_connected", "YouTube не подключён");
+    if (e instanceof GoogleApiError) {
+      throw new HttpError(502, `google_${e.cls}`, `YouTube API: ${e.reason}`, { reason: e.reason });
+    }
+    throw e;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -57,6 +106,9 @@ Deno.serve(async (req) => {
     const r = route(req);
     if (req.method === "GET" && r === "/health") return await health(req);
     if (req.method === "GET" && r === "/me") return await me(req);
+    if (req.method === "POST" && r === "/connection/start") return await connectionStart(req);
+    if (req.method === "POST" && r === "/connection/disconnect") return await connectionDisconnect(req);
+    if (req.method === "POST" && r === "/channel/refresh") return await channelRefresh(req);
     throw new HttpError(404, "not_found", "Неизвестный маршрут");
   } catch (e) {
     return errorResponse(req, e);

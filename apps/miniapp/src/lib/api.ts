@@ -16,7 +16,19 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiGet<T>(path: string, opts: { auth?: boolean; signal?: AbortSignal } = {}): Promise<T> {
+export function apiGet<T>(path: string, opts: { auth?: boolean; signal?: AbortSignal } = {}): Promise<T> {
+  return request<T>("GET", path, opts);
+}
+
+export function apiPost<T>(path: string, opts: { signal?: AbortSignal } = {}): Promise<T> {
+  return request<T>("POST", path, opts);
+}
+
+async function request<T>(
+  method: "GET" | "POST",
+  path: string,
+  opts: { auth?: boolean; signal?: AbortSignal },
+): Promise<T> {
   const headers: Record<string, string> = {};
   if (opts.auth !== false) {
     const initData = webApp()?.initData;
@@ -25,7 +37,7 @@ export async function apiGet<T>(path: string, opts: { auth?: boolean; signal?: A
   }
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { headers, signal: opts.signal });
+    res = await fetch(`${API_BASE}${path}`, { method, headers, signal: opts.signal });
   } catch {
     throw new ApiError(0, "network", "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.");
   }
@@ -55,7 +67,15 @@ export interface MeResponse {
     monetization_status: string;
     updated_at: string;
   } | null;
+  snapshot: {
+    captured_at: string;
+    subscriber_count: string | null;
+    view_count: string | null;
+    video_count: number | null;
+    hidden_subscriber_count: boolean | null;
+  } | null;
   settings: { timezone: string };
+  setup: { google_configured: boolean };
 }
 
 export interface HealthResponse {
