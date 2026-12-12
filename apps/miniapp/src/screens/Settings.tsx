@@ -147,7 +147,7 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
           {me.setup.google_configured ? <Badge tone="good">заданы</Badge> : <Badge tone="warn">не заданы</Badge>}
         </Row>
         <Row label="Часовой пояс">{me.settings.timezone}</Row>
-        <Row label="Версия">0.3.0 · Фаза 3</Row>
+        <Row label="Версия">0.4.0 · Фаза 4</Row>
       </Card>
     </div>
   );

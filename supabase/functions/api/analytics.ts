@@ -168,3 +168,58 @@ export async function syncStatus() {
     scheduler_active: (cron?.n ?? 0) > 0,
   };
 }
+
+/** Latest stored audience breakdowns for a period: "28", "90" or "all" (since channel creation). */
+export async function audience(period: string) {
+  const sql = db();
+  const [ch] = await sql`select channel_id from kairo.channels order by updated_at desc limit 1`;
+  if (!ch) return { dimensions: {}, availability: {} };
+  const span = period === "90" ? 89 : period === "28" ? 27 : null;
+  const rows = await sql`
+    with latest as (
+      select dimension, max(period_end) as period_end from kairo.breakdowns
+       where scope = 'channel' and scope_id = ${ch.channel_id}
+         and (${span}::int is null and (period_end - period_start) not in (27, 89)
+              or (period_end - period_start) = ${span}::int)
+       group by dimension)
+    select b.dimension, b.dimension_value, b.metrics, b.period_start::text, b.period_end::text
+      from kairo.breakdowns b join latest l using (dimension, period_end)
+     where b.scope = 'channel' and b.scope_id = ${ch.channel_id}
+       and (${span}::int is null and (b.period_end - b.period_start) not in (27, 89)
+            or (b.period_end - b.period_start) = ${span}::int)`;
+  const dimensions: Record<string, { period_start: string; period_end: string; rows: Array<{ value: string; metrics: Record<string, number> }> }> = {};
+  for (const r of rows) {
+    const d = (dimensions[r.dimension] ??= { period_start: r.period_start, period_end: r.period_end, rows: [] });
+    d.rows.push({ value: r.dimension_value, metrics: r.metrics });
+  }
+  const availability = Object.fromEntries(
+    (await sql`select metric_key, status, reason from kairo.metric_availability where metric_key like 'breakdown:%'`)
+      .map((r) => [r.metric_key.slice(10), { status: r.status, reason: r.reason }]),
+  );
+  return { dimensions, availability };
+}
+
+/** One video: daily analytics, public counter history and the latest retention curve. */
+export async function videoDetail(videoId: string) {
+  const sql = db();
+  const [v] = await sql`select video_id, title, published_at, duration_seconds, content_type from kairo.videos
+                         where video_id = ${videoId}`;
+  if (!v) return null;
+  const daily = (await sql`select date::text, views, estimated_minutes_watched as minutes, average_view_percentage as avg_pct,
+                                  subscribers_gained as subs, likes, shares, is_final
+                             from kairo.video_daily where video_id = ${videoId} order by date`)
+    .map((r) => ({ ...r, views: n(r.views), minutes: n(r.minutes), avg_pct: n(r.avg_pct), subs: n(r.subs),
+      likes: n(r.likes), shares: n(r.shares) }));
+  const snapshots = (await sql`select captured_at, view_count from kairo.video_snapshots
+                                where video_id = ${videoId} and captured_at > now() - interval '7 days'
+                                order by captured_at`).map((r) => ({ at: r.captured_at, views: n(r.view_count) }));
+  const [last] = await sql`select period_start::text, period_end::text from kairo.video_retention
+                            where video_id = ${videoId} order by period_end desc, fetched_at desc limit 1`;
+  const retention = last
+    ? (await sql`select elapsed_ratio, audience_watch_ratio, relative_retention_performance from kairo.video_retention
+                  where video_id = ${videoId} and period_start = ${last.period_start} and period_end = ${last.period_end}
+                  order by elapsed_ratio`).map((r) => ({ x: Number(r.elapsed_ratio), y: n(r.audience_watch_ratio),
+        rel: n(r.relative_retention_performance) }))
+    : [];
+  return { video: v, daily, snapshots, retention, retention_period: last ?? null };
+}

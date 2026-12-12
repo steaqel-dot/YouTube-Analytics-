@@ -156,3 +156,16 @@ export interface SyncStatus {
   analytics_fetched_at: string | null;
   scheduler_active: boolean;
 }
+
+export interface AudienceResponse {
+  dimensions: Record<string, { period_start: string; period_end: string; rows: Array<{ value: string; metrics: Record<string, number> }> }>;
+  availability: Record<string, { status: string; reason: string | null }>;
+}
+
+export interface VideoDetail {
+  video: { video_id: string; title: string; published_at: string | null; duration_seconds: number | null };
+  daily: Array<{ date: string; views: number | null; minutes: number | null; avg_pct: number | null; subs: number | null; is_final: boolean }>;
+  snapshots: Array<{ at: string; views: number | null }>;
+  retention: Array<{ x: number; y: number | null; rel: number | null }>;
+  retention_period: { period_start: string; period_end: string } | null;
+}

@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { ApiError, apiGet, type MeResponse, type VideoRow } from "../lib/api";
 import { compact, dateTime, duration, num, signed } from "../lib/format";
 import { Badge, Card, SectionTitle, Spinner } from "../design/ui";
+import { VideoDetail } from "./VideoDetail";
+import { haptic } from "../lib/telegram";
 
 const TYPE: Record<string, string> = { short: "Shorts", video: "Видео", live: "Эфир", premiere: "Премьера" };
 
 export function Content({ me }: { me: MeResponse }) {
   const [rows, setRows] = useState<VideoRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     if (!me.channel) return;
@@ -37,6 +40,7 @@ export function Content({ me }: { me: MeResponse }) {
       <div className="space-y-3">
         {live.map((v) => (
           <Card key={v.video_id} className="p-3">
+            <button className="block w-full text-left" onClick={() => { haptic("tap"); setOpen(open === v.video_id ? null : v.video_id); }}>
             <div className="flex gap-3">
               {v.thumb && <img src={v.thumb} alt="" className="h-16 w-28 shrink-0 rounded-lg object-cover" />}
               <div className="min-w-0 flex-1">
@@ -55,6 +59,9 @@ export function Content({ me }: { me: MeResponse }) {
               <Stat label="За 24 ч" value={signed(v.views_24h)} />
               <Stat label="Лайки" value={compact(v.like_count)} />
             </div>
+            <div className="mt-2 text-center text-[11px] text-muted">{open === v.video_id ? "Скрыть детали ▲" : "Подробнее ▼"}</div>
+            </button>
+            {open === v.video_id && <VideoDetail videoId={v.video_id} tz={me.settings.timezone} />}
           </Card>
         ))}
       </div>

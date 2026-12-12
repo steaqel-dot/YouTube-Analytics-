@@ -352,7 +352,105 @@ async function jobVideoStats(ctx: Ctx) {
   return { videos: n };
 }
 
+// ---------- audience breakdowns & retention ----------
+interface BreakdownDef {
+  dims: string;
+  metrics: string;
+  sort?: string;
+  max?: number;
+}
+export const BREAKDOWNS: BreakdownDef[] = [
+  { dims: "country", metrics: "views,estimatedMinutesWatched,averageViewDuration", sort: "-views", max: 50 },
+  { dims: "ageGroup,gender", metrics: "viewerPercentage" },
+  { dims: "insightTrafficSourceType", metrics: "views,estimatedMinutesWatched", sort: "-views" },
+  { dims: "deviceType", metrics: "views,estimatedMinutesWatched", sort: "-views" },
+  { dims: "operatingSystem", metrics: "views,estimatedMinutesWatched", sort: "-views" },
+  { dims: "subscribedStatus", metrics: "views,estimatedMinutesWatched,averageViewDuration" },
+  { dims: "insightPlaybackLocationType", metrics: "views,estimatedMinutesWatched", sort: "-views" },
+  { dims: "sharingService", metrics: "shares", sort: "-shares", max: 25 },
+];
+
+/** Channel audience breakdowns for the last 28 / 90 days and lifetime; one row per dimension value. */
+async function jobChannelBreakdowns(ctx: Ctx) {
+  const sql = db();
+  const today = pacificToday();
+  const [ch] = await sql`select published_at from kairo.channels where channel_id = ${ctx.channelId}`;
+  const lifetime = ch?.published_at ? new Date(ch.published_at).toISOString().slice(0, 10) : addDays(today, -365);
+  const periods = [addDays(today, -27), addDays(today, -89), lifetime];
+  let stored = 0;
+  for (const def of BREAKDOWNS) {
+    const key = `breakdown:${def.dims}`;
+    if ((await availability(key)) === "unsupported") continue;
+    let total = 0;
+    try {
+      for (const start of periods) {
+        const p: Record<string, string> = { ids: "channel==MINE", startDate: start, endDate: today,
+          dimensions: def.dims, metrics: def.metrics };
+        if (def.sort) p.sort = def.sort;
+        if (def.max) p.maxResults = String(def.max);
+        const rows = toObjects(await youtubeAnalytics<AnalyticsResult>(p));
+        const dimNames = def.dims.split(",");
+        for (const r of rows) {
+          const value = dimNames.map((d) => String(r[d])).join("|");
+          const metrics = Object.fromEntries(def.metrics.split(",").map((m) => [m, Number(r[m])]));
+          await sql`insert into kairo.breakdowns (scope, scope_id, dimension, dimension_value, period_start, period_end, metrics)
+                    values ('channel', ${ctx.channelId}, ${def.dims}, ${value}, ${start}, ${today}, ${sql.json(metrics)})
+                    on conflict (scope, scope_id, dimension, dimension_value, period_start, period_end)
+                    do update set metrics = excluded.metrics, fetched_at = now()`;
+        }
+        total += rows.length;
+      }
+      stored += total;
+      await setAvailability(key, total > 0 ? "available" : "unverified", "analytics",
+        total > 0 ? null : "YouTube вернул пустой ответ: мало данных или порог приватности");
+    } catch (e) {
+      if (!(e instanceof GoogleApiError && (e.cls === "unsupported" || e.cls === "forbidden"))) throw e;
+      await setAvailability(key, "unsupported", "analytics", e.message.slice(0, 300));
+    }
+  }
+  return { rows: stored };
+}
+
+/** Lifetime audience retention curve for one video (100 points of elapsedVideoTimeRatio). */
+async function jobVideoRetention(_ctx: Ctx, params: { video_id: string; start: string; end: string }) {
+  const sql = db();
+  const base = { ids: "channel==MINE", startDate: params.start, endDate: params.end,
+    dimensions: "elapsedVideoTimeRatio", filters: `video==${params.video_id}` };
+  let rows: Array<Record<string, string | number>>;
+  try {
+    rows = toObjects(await youtubeAnalytics<AnalyticsResult>({ ...base, metrics: "audienceWatchRatio,relativeRetentionPerformance" }));
+  } catch (e) {
+    if (!(e instanceof GoogleApiError && e.cls === "unsupported")) throw e;
+    rows = toObjects(await youtubeAnalytics<AnalyticsResult>({ ...base, metrics: "audienceWatchRatio" }));
+  }
+  for (const r of rows) {
+    await sql`insert into kairo.video_retention (video_id, period_start, period_end, elapsed_ratio,
+                                                 audience_watch_ratio, relative_retention_performance)
+              values (${params.video_id}, ${params.start}, ${params.end}, ${Number(r.elapsedVideoTimeRatio)},
+                      ${r.audienceWatchRatio ?? null}, ${r.relativeRetentionPerformance ?? null})
+              on conflict (video_id, period_start, period_end, elapsed_ratio) do update set
+                audience_watch_ratio = excluded.audience_watch_ratio,
+                relative_retention_performance = excluded.relative_retention_performance, fetched_at = now()`;
+  }
+  return { points: rows.length };
+}
+
+async function jobVideoRetentionFanout(_ctx: Ctx) {
+  const sql = db();
+  const today = pacificToday();
+  const vids = await sql`select video_id, published_at from kairo.videos where removed_at is null and published_at is not null`;
+  for (const v of vids) {
+    const start = new Date(v.published_at).toISOString().slice(0, 10);
+    await sql`select kairo.schedule_job('video_retention', ${sql.json({ video_id: v.video_id, start, end: today } as never)},
+              ${`video_retention:${v.video_id}:${today}`}, 7::smallint)`;
+  }
+  return { queued: vids.length };
+}
+
 const HANDLERS: Record<string, (ctx: Ctx, params: never) => Promise<unknown>> = {
+  channel_breakdowns: jobChannelBreakdowns,
+  video_retention: jobVideoRetention as never,
+  video_retention_fanout: jobVideoRetentionFanout,
   video_stats: jobVideoStats,
   channel_snapshot: jobChannelSnapshot,
   video_inventory: jobVideoInventory,
@@ -381,6 +479,8 @@ export async function schedule(ctx: Ctx) {
   await enqueue("channel_daily", { start: addDays(today, -35), end: today }, `channel_daily_recent:${sixHour}`, 4);
   await enqueue("video_daily_fanout", {}, `video_daily_fanout:${today}`, 5);
   await enqueue("channel_backfill", {}, `channel_backfill_plan:${ctx.channelId}`, 8);
+  await enqueue("channel_breakdowns", {}, `channel_breakdowns:${today}`, 6);
+  await enqueue("video_retention_fanout", {}, `video_retention_fanout:${today}`, 7);
 }
 
 // ---------- runner ----------

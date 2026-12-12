@@ -6,7 +6,7 @@ import { audit, db } from "../_shared/db.ts";
 import { disconnect, NotConnectedError, oauthConfig, startAuthorization } from "../_shared/google.ts";
 import { fetchMyChannels, syncChannel } from "../_shared/channel.ts";
 import { GoogleApiError } from "../_shared/retry.ts";
-import { overview, syncStatus, videos } from "./analytics.ts";
+import { audience, overview, syncStatus, videoDetail, videos } from "./analytics.ts";
 
 function route(req: Request): string {
   // Hosted path looks like /api/<route> (function name first); keep only <route>.
@@ -119,6 +119,19 @@ Deno.serve(async (req) => {
     if (req.method === "GET" && r === "/videos") {
       await requireOwner(req);
       return json(req, 200, await videos());
+    }
+    if (req.method === "GET" && r === "/audience") {
+      await requireOwner(req);
+      const p = new URL(req.url).searchParams.get("period") ?? "28";
+      return json(req, 200, await audience(["28", "90", "all"].includes(p) ? p : "28"));
+    }
+    if (req.method === "GET" && r.startsWith("/videos/")) {
+      await requireOwner(req);
+      const id = decodeURIComponent(r.slice(8));
+      if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) throw new HttpError(400, "bad_video_id", "Неверный ID видео");
+      const d = await videoDetail(id);
+      if (!d) throw new HttpError(404, "not_found", "Видео не найдено");
+      return json(req, 200, d);
     }
     if (req.method === "GET" && r === "/sync/status") {
       await requireOwner(req);
