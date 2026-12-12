@@ -34,8 +34,13 @@ export function ConnectCard({ me }: { me: MeResponse }) {
       <p className="mt-2 text-sm text-muted">
         {me.setup.google_configured
           ? "Откроется Safari: войдите в Google-аккаунт с каналом KAIRO WORLD и разрешите доступ на чтение. Потом вернитесь в Telegram."
-          : "Сначала добавьте GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET в секреты Supabase."}
+          : "Ключи Google в секретах Supabase заданы неверно:"}
       </p>
+      {!me.setup.google_configured && (
+        <ul className="mt-2 list-disc pl-5 text-sm text-warn">
+          {(me.setup.google_problems ?? ["Не заданы GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET"]).map((p) => <li key={p}>{p}</li>)}
+        </ul>
+      )}
       {error && <p className="mt-2 text-sm text-bad">{error}</p>}
       <div className="mt-4">
         <Button onClick={connect} disabled={busy || !me.setup.google_configured}>

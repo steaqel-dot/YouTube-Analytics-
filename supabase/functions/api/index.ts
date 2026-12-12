@@ -57,17 +57,18 @@ async function me(req: Request): Promise<Response> {
     channel: channel ?? null,
     snapshot: snapshot ?? null,
     settings: { timezone: settings?.timezone ?? "Asia/Almaty" },
-    setup: { google_configured: oauthConfig().missing.length === 0 },
+    setup: (() => {
+      const c = oauthConfig();
+      return { google_configured: c.missing.length === 0 && c.problems.length === 0, google_problems: [...c.missing.map((m) => `Не задан ${m}`), ...c.problems] };
+    })(),
   });
 }
 
 async function connectionStart(req: Request): Promise<Response> {
   const user = await requireOwner(req);
   const cfg = oauthConfig();
-  if (cfg.missing.length) {
-    throw new HttpError(503, "google_not_configured", "Не заданы ключи Google в секретах Supabase", {
-      missing: cfg.missing,
-    });
+  if (cfg.missing.length || cfg.problems.length) {
+    throw new HttpError(503, "google_not_configured", [...cfg.missing.map((m) => `Не задан ${m}`), ...cfg.problems].join("; "));
   }
   const url = await startAuthorization(user.id);
   await audit("oauth_started", user.id);

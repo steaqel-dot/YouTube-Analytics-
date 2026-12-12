@@ -75,7 +75,7 @@ export interface MeResponse {
     hidden_subscriber_count: boolean | null;
   } | null;
   settings: { timezone: string };
-  setup: { google_configured: boolean };
+  setup: { google_configured: boolean; google_problems?: string[] };
 }
 
 export interface HealthResponse {

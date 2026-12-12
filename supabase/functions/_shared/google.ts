@@ -23,12 +23,25 @@ export class NotConnectedError extends Error {
 }
 
 export function oauthConfig() {
-  const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
-  const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
-  const redirectUri = Deno.env.get("GOOGLE_REDIRECT_URI") ??
+  // Values pasted on a phone often carry spaces/newlines: normalise them.
+  const clientId = Deno.env.get("GOOGLE_CLIENT_ID")?.replace(/\s+/g, "") ?? "";
+  const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET")?.replace(/\s+/g, "") ?? "";
+  const redirectUri = Deno.env.get("GOOGLE_REDIRECT_URI")?.trim() ??
     `${Deno.env.get("SUPABASE_URL")}/functions/v1/oauth-google/callback`;
   const missing = [!clientId && "GOOGLE_CLIENT_ID", !clientSecret && "GOOGLE_CLIENT_SECRET"].filter(Boolean) as string[];
-  return { clientId: clientId ?? "", clientSecret: clientSecret ?? "", redirectUri, missing };
+  // Format checks only; values are never returned to the client.
+  const problems: string[] = [];
+  if (clientId && !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(clientId)) {
+    problems.push(clientId.startsWith("GOCSPX-")
+      ? "GOOGLE_CLIENT_ID содержит секрет (GOCSPX-…), а не Client ID — значения перепутаны"
+      : "GOOGLE_CLIENT_ID не похож на Client ID: он должен заканчиваться на .apps.googleusercontent.com");
+  }
+  if (clientSecret && !clientSecret.startsWith("GOCSPX-")) {
+    problems.push(clientSecret.endsWith(".apps.googleusercontent.com")
+      ? "GOOGLE_CLIENT_SECRET содержит Client ID — значения перепутаны"
+      : "GOOGLE_CLIENT_SECRET не похож на секрет: он должен начинаться с GOCSPX-");
+  }
+  return { clientId, clientSecret, redirectUri, missing, problems };
 }
 
 async function logCall(api: string, endpoint: string, status: number, ms: number, reason: string | null, cost = 0) {
