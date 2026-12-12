@@ -6,6 +6,7 @@ import { audit, db } from "../_shared/db.ts";
 import { disconnect, NotConnectedError, oauthConfig, startAuthorization } from "../_shared/google.ts";
 import { fetchMyChannels, syncChannel } from "../_shared/channel.ts";
 import { GoogleApiError } from "../_shared/retry.ts";
+import { overview, syncStatus, videos } from "./analytics.ts";
 
 function route(req: Request): string {
   // Hosted path looks like /api/<route> (function name first); keep only <route>.
@@ -110,6 +111,31 @@ Deno.serve(async (req) => {
     if (req.method === "POST" && r === "/connection/start") return await connectionStart(req);
     if (req.method === "POST" && r === "/connection/disconnect") return await connectionDisconnect(req);
     if (req.method === "POST" && r === "/channel/refresh") return await channelRefresh(req);
+    if (req.method === "GET" && r === "/overview") {
+      await requireOwner(req);
+      const d = Number(new URL(req.url).searchParams.get("days") ?? 28);
+      return json(req, 200, await overview([7, 28, 90, 365].includes(d) ? d : 28));
+    }
+    if (req.method === "GET" && r === "/videos") {
+      await requireOwner(req);
+      return json(req, 200, await videos());
+    }
+    if (req.method === "GET" && r === "/sync/status") {
+      await requireOwner(req);
+      return json(req, 200, await syncStatus());
+    }
+    if (req.method === "POST" && r === "/sync/run") {
+      const user = await requireOwner(req);
+      await audit("sync_run_manual", user.id);
+      // Fire-and-forget: same path as pg_cron, so the worker runs with its own time budget.
+      const [r] = await db()`
+        select net.http_post(
+          url := ${Deno.env.get("SUPABASE_URL") + "/functions/v1/sync-worker"},
+          headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret',
+            (select decrypted_secret from vault.decrypted_secrets where name = 'kairo_cron_secret')),
+          body := '{}'::jsonb, timeout_milliseconds := 150000) as request_id`;
+      return json(req, 202, { started: true, request_id: r.request_id });
+    }
     throw new HttpError(404, "not_found", "Неизвестный маршрут");
   } catch (e) {
     return errorResponse(req, e);

@@ -83,3 +83,76 @@ export interface HealthResponse {
   db: boolean;
   time: string;
 }
+
+export interface LiveBlock {
+  captured_at: string;
+  videos: number;
+  views: number;
+  likes: number;
+  comments: number;
+  views_last_hour: number | null;
+  views_last_24h: number | null;
+}
+
+export interface PeriodTotals {
+  days: number;
+  views: number | null;
+  engaged_views: number | null;
+  watch_hours: number | null;
+  avg_view_duration_s: number | null;
+  avg_view_pct: number | null;
+  subs_gained: number | null;
+  subs_lost: number | null;
+  subs_net: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  revenue: number | null;
+}
+
+export interface Availability {
+  metric_key: string;
+  status: string;
+  reason: string | null;
+}
+
+export interface OverviewResponse {
+  has_data: boolean;
+  live?: LiveBlock | null;
+  availability?: Record<string, Availability>;
+  period?: { start: string; end: string; prev_start: string; prev_end: string; days: number; first_available: string };
+  current?: PeriodTotals;
+  previous?: PeriodTotals;
+  series?: Array<{ date: string; views: number | null; minutes: number | null; subs_net: number | null; is_final: boolean }>;
+  top?: Array<{ video_id: string; title: string; content_type: string; thumb: string | null; views: number | null }>;
+}
+
+export interface VideoRow {
+  video_id: string;
+  title: string;
+  content_type: string;
+  published_at: string | null;
+  duration_seconds: number | null;
+  privacy_status: string | null;
+  removed_at: string | null;
+  thumb: string | null;
+  view_count: number | null;
+  like_count: number | null;
+  comment_count: number | null;
+  captured_at: string | null;
+  views_28: number | null;
+  avg_pct: number | null;
+  views_1h: number | null;
+  views_24h: number | null;
+}
+
+export interface SyncStatus {
+  counts: Record<string, number>;
+  recent: Array<{ job_type: string; status: string; attempts: number; last_error: string | null; finished_at: string | null; next_run_at: string }>;
+  quota_used_today: number;
+  quota_limit: number;
+  last_success_at: string | null;
+  analytics_last_date: string | null;
+  analytics_fetched_at: string | null;
+  scheduler_active: boolean;
+}

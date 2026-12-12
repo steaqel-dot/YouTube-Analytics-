@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { ApiError, apiPost, type MeResponse } from "../lib/api";
-import { dateTime, num } from "../lib/format";
+import { useEffect, useState } from "react";
+import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
+import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
-import { Badge, Button, Card, MetricTile, SectionTitle } from "../design/ui";
+import { Badge, Button, Card, MetricTile, SectionTitle, Spinner } from "../design/ui";
+import { DailyBars } from "../design/DailyBars";
 
 export function ConnectCard({ me }: { me: MeResponse }) {
   const [busy, setBusy] = useState(false);
@@ -51,54 +52,206 @@ export function ConnectCard({ me }: { me: MeResponse }) {
   );
 }
 
+const PERIODS = [7, 28, 90] as const;
+
+function Delta({ cur, prev }: { cur: number | null | undefined; prev: number | null | undefined }) {
+  const p = pctChange(cur, prev);
+  if (p === null) return null;
+  const up = p >= 0;
+  return (
+    <span className={`text-[11px] font-medium ${up ? "text-good" : "text-bad"}`}>
+      {up ? "▲" : "▼"} {Math.abs(p).toFixed(p !== 0 && Math.abs(p) < 10 ? 1 : 0)}%
+    </span>
+  );
+}
+
+function Kpi({ label, value, cur, prev, reason }: {
+  label: string; value: string | null; cur?: number | null; prev?: number | null; reason?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-4">
+      <div className="text-xs text-muted">{label}</div>
+      {value !== null ? (
+        <div className="mt-1 flex items-baseline gap-2">
+          <span className="tabular text-2xl font-semibold">{value}</span>
+          <Delta cur={cur} prev={prev} />
+        </div>
+      ) : (
+        <>
+          <div className="mt-1 text-2xl font-semibold text-line">—</div>
+          <div className="mt-1 text-[11px] leading-tight text-muted">{reason ?? "Нет данных"}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function revenueReason(o: OverviewResponse): string | undefined {
+  const st = o.availability?.revenue?.status;
+  if (st === "requires_scope") return "Не выдано разрешение на финансовые данные";
+  if (st === "requires_monetization") return "Канал не в Партнёрской программе — YouTube не отдаёт доход";
+  return undefined;
+}
+
 export function Overview({ me }: { me: MeResponse }) {
   const connected = me.youtube.status === "active";
+  const [days, setDays] = useState<(typeof PERIODS)[number]>(28);
+  const [data, setData] = useState<OverviewResponse | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!me.channel) return;
+    const ac = new AbortController();
+    setErr(null);
+    apiGet<OverviewResponse>(`/overview?days=${days}`, { signal: ac.signal })
+      .then(setData)
+      .catch((e) => { if (!ac.signal.aborted) setErr(e instanceof ApiError ? e.message : "Ошибка загрузки"); });
+    return () => ac.abort();
+  }, [days, me.channel]);
+
   const snap = me.snapshot;
-  const analyticsReason = connected ? "Появится после загрузки аналитики (следующий этап)" : "Подключите YouTube";
+  const live = data?.live;
+  const cur = data?.current;
+  const prev = data?.previous;
+  const tz = me.settings.timezone;
+
   return (
     <div>
       <div className="mt-2 px-1">
         <div className="text-2xl font-bold">
           {me.channel?.title ?? (me.user.first_name ? `Привет, ${me.user.first_name}` : "Привет")}
         </div>
-        <div className="mt-1 text-sm text-muted">
-          {me.channel?.handle ?? "Сводка канала"}
-        </div>
+        <div className="mt-1 text-sm text-muted">{me.channel?.handle ?? "Сводка канала"}</div>
       </div>
 
       {!connected && <ConnectCard me={me} />}
 
-      {snap && (
+      {me.channel && !data && !err && <div className="mt-10 flex justify-center"><Spinner /></div>}
+      {err && <Card className="mt-5"><p className="text-sm text-bad">{err}</p></Card>}
+
+      {live && (
         <>
-          <SectionTitle hint={dateTime(snap.captured_at, me.settings.timezone)}>Канал сейчас</SectionTitle>
-          <div className="grid grid-cols-3 gap-3">
+          <SectionTitle hint={`обновлено ${dateTime(live.captured_at, tz)}`}>Сейчас</SectionTitle>
+          <Card>
+            <div className="text-xs text-muted">Просмотры всех видео</div>
+            <div className="tabular mt-1 text-4xl font-bold">{num(live.views)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+              <div>
+                <div className="text-xs text-muted">За последний час</div>
+                <div className="tabular mt-0.5 text-lg font-semibold">
+                  {live.views_last_hour !== null ? signed(live.views_last_hour) : <span className="text-line">—</span>}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">За 24 часа</div>
+                <div className="tabular mt-0.5 text-lg font-semibold">
+                  {live.views_last_24h !== null ? signed(live.views_last_24h) : <span className="text-line">—</span>}
+                </div>
+              </div>
+            </div>
+            {(live.views_last_hour === null || live.views_last_24h === null) && (
+              <p className="mt-2 text-[11px] text-muted">
+                Прирост появится, когда накопится история снимков (каждые 10 минут для свежих видео).
+              </p>
+            )}
+          </Card>
+          <div className="mt-3 grid grid-cols-3 gap-3">
             <MetricTile
               label="Подписчики"
-              value={snap.hidden_subscriber_count ? null : num(snap.subscriber_count)}
+              value={snap?.hidden_subscriber_count ? null : num(snap?.subscriber_count)}
               unavailableReason="Скрыты в настройках канала"
             />
-            <MetricTile label="Просмотры" value={num(snap.view_count)} />
-            <MetricTile label="Видео" value={num(snap.video_count)} />
+            <MetricTile label="Лайки" value={num(live.likes)} />
+            <MetricTile label="Комментарии" value={num(live.comments)} />
           </div>
           <p className="mt-2 px-1 text-[11px] text-muted">
-            Источник: YouTube Data API. Число подписчиков YouTube отдаёт округлённым.
+            Публичные счётчики YouTube Data API. Подписчиков YouTube отдаёт округлёнными.
           </p>
         </>
       )}
 
-      <SectionTitle hint="28 дней">Аналитика</SectionTitle>
-      <div className="grid grid-cols-2 gap-3">
-        <MetricTile label="Просмотры" unavailableReason={analyticsReason} />
-        <MetricTile label="Время просмотра, ч" unavailableReason={analyticsReason} />
-        <MetricTile label="Подписки +/−" unavailableReason={analyticsReason} />
-        <MetricTile label="Ср. длительность" unavailableReason={analyticsReason} />
-      </div>
+      {data && (
+        <>
+          <div className="mt-6 flex items-center justify-between px-1">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Аналитика</h2>
+            <div className="flex rounded-lg border border-line bg-surface p-0.5">
+              {PERIODS.map((p) => (
+                <button key={p} onClick={() => { haptic("tap"); setDays(p); }}
+                  className={`rounded-md px-2.5 py-1 text-xs ${days === p ? "bg-surface-2 text-text" : "text-muted"}`}>
+                  {p} дн
+                </button>
+              ))}
+            </div>
+          </div>
+          {data.period && (
+            <p className="mb-2 mt-1 px-1 text-[11px] text-muted">
+              {shortDate(data.period.start)} – {shortDate(data.period.end)} · сравнение с предыдущими {days} дн.
+              YouTube Analytics публикует данные с задержкой 1–3 дня.
+            </p>
+          )}
+          {!data.has_data && (
+            <Card><p className="text-sm text-muted">Аналитика ещё загружается. Первые данные появятся в течение 10 минут.</p></Card>
+          )}
+          {cur && prev && <AnalyticsGrid cur={cur} prev={prev} revenueReason={revenueReason(data)} />}
 
-      <SectionTitle>Охват</SectionTitle>
-      <div className="grid grid-cols-2 gap-3">
-        <MetricTile label="Показы значков" unavailableReason="Доступность через API проверим после подключения" />
-        <MetricTile label="CTR значков" unavailableReason="Доступность через API проверим после подключения" />
-      </div>
+          {data.series && data.series.length > 0 && (
+            <>
+              <SectionTitle hint="по дням">Просмотры</SectionTitle>
+              <Card>
+                {data.series.some((p) => p.views) ? (
+                  <DailyBars unit="просмотров"
+                    points={data.series.map((p) => ({ date: p.date, value: p.views, final: p.is_final }))} />
+                ) : (
+                  <p className="text-sm text-muted">
+                    За этот период YouTube Analytics пока показывает 0 просмотров. Для свежих видео данные приходят
+                    через 1–3 дня — смотрите блок «Сейчас».
+                  </p>
+                )}
+                <p className="mt-2 text-[11px] text-muted">Светлые столбцы — последние 7 дней, YouTube ещё может их уточнить.</p>
+              </Card>
+            </>
+          )}
+
+          {data.top && data.top.length > 0 && (
+            <>
+              <SectionTitle hint={`${days} дн`}>Лучшие видео</SectionTitle>
+              <Card className="divide-y divide-line p-0">
+                {data.top.map((v) => (
+                  <div key={v.video_id} className="flex items-center gap-3 px-4 py-3">
+                    {v.thumb && <img src={v.thumb} alt="" className="h-10 w-16 shrink-0 rounded-md object-cover" />}
+                    <div className="min-w-0 flex-1 truncate text-sm">{v.title}</div>
+                    <div className="tabular text-sm font-semibold">{compact(v.views)}</div>
+                  </div>
+                ))}
+              </Card>
+            </>
+          )}
+
+          <SectionTitle>Охват</SectionTitle>
+          <div className="grid grid-cols-2 gap-3">
+            <MetricTile label="Показы значков" unavailableReason="Нет в Analytics API; проверим Reporting API на следующем этапе" />
+            <MetricTile label="CTR значков" unavailableReason="Нет в Analytics API; проверим Reporting API на следующем этапе" />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AnalyticsGrid({ cur, prev, revenueReason }: { cur: PeriodTotals; prev: PeriodTotals; revenueReason?: string }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Kpi label="Просмотры" value={num(cur.views)} cur={cur.views} prev={prev.views} />
+      <Kpi label="Время просмотра, ч" value={cur.watch_hours === null ? null : num(Math.round(cur.watch_hours * 10) / 10)}
+        cur={cur.watch_hours} prev={prev.watch_hours} />
+      <Kpi label="Подписчики, итог" value={signed(cur.subs_net) ?? null} cur={cur.subs_net} prev={prev.subs_net} />
+      <Kpi label="Ср. длительность" value={duration(cur.avg_view_duration_s)} reason="Нет просмотров за период" />
+      <Kpi label="Лайки" value={num(cur.likes)} cur={cur.likes} prev={prev.likes} />
+      <Kpi label="Поделились" value={num(cur.shares)} cur={cur.shares} prev={prev.shares} />
+      <Kpi label="Досмотр, %" value={cur.avg_view_pct === null ? null : `${cur.avg_view_pct.toFixed(1).replace(".", ",")}%`}
+        reason="Нет просмотров за период" />
+      <Kpi label="Доход, $" value={revenueReason ? null : cur.revenue === null ? null : cur.revenue.toFixed(2)}
+        cur={cur.revenue} prev={prev.revenue} reason={revenueReason} />
     </div>
   );
 }

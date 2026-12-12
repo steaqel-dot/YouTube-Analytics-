@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ApiError, apiGet, apiPost, type HealthResponse, type MeResponse } from "../lib/api";
-import { dateTime } from "../lib/format";
+import { ApiError, apiGet, apiPost, type HealthResponse, type MeResponse, type SyncStatus } from "../lib/api";
+import { dateTime, num, shortDate } from "../lib/format";
 import { haptic } from "../lib/telegram";
 import { Badge, Button, Card, SectionTitle } from "../design/ui";
 
@@ -21,8 +21,14 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
   const [msg, setMsg] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
 
+  const [sync, setSync] = useState<SyncStatus | null>(null);
+  const loadSync = () => {
+    if (me.youtube.status !== "not_connected") apiGet<SyncStatus>("/sync/status").then(setSync).catch(() => setSync(null));
+  };
   useEffect(() => {
     apiGet<HealthResponse>("/health", { auth: false }).then(setHealth).catch(() => setHealth("error"));
+    loadSync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const run = async (key: string, path: string, okText: string) => {
@@ -34,6 +40,7 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
       setMsg(okText);
       haptic("success");
       onChanged();
+      if (key === "sync") setTimeout(loadSync, 15_000);
     } catch (e) {
       setMsg(e instanceof ApiError ? `${e.message} (${e.code})` : "Ошибка");
       haptic("error");
@@ -93,6 +100,40 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
         {msg && <p className="mt-3 text-sm text-muted">{msg}</p>}
       </Card>
 
+      {sync && (
+        <>
+          <SectionTitle>Синхронизация</SectionTitle>
+          <Card>
+            <Row label="Расписание">
+              {sync.scheduler_active ? <Badge tone="good">каждые 10 мин</Badge> : <Badge tone="bad">выключено</Badge>}
+            </Row>
+            <Row label="Последний успешный сбор">
+              {sync.last_success_at ? dateTime(sync.last_success_at, me.settings.timezone) : "—"}
+            </Row>
+            <Row label="Аналитика есть по">{sync.analytics_last_date ? shortDate(sync.analytics_last_date) : "—"}</Row>
+            <Row label="Квота Data API сегодня">
+              <span className="tabular">{num(sync.quota_used_today)} / {num(sync.quota_limit)}</span>
+            </Row>
+            <Row label="Задачи">
+              <span className="tabular text-xs">
+                в очереди {sync.counts.queued ?? 0} · ошибки {sync.counts.failed ?? 0}
+              </span>
+            </Row>
+            {sync.recent.filter((j) => j.status === "failed").slice(0, 3).map((j, i) => (
+              <p key={i} className="mt-2 break-words text-[11px] text-bad">{j.job_type}: {j.last_error}</p>
+            ))}
+            {active && (
+              <div className="mt-3">
+                <Button variant="ghost" disabled={busy !== null}
+                  onClick={() => run("sync", "/sync/run", "Сбор запущен — данные обновятся в течение минуты")}>
+                  {busy === "sync" ? "Запускаю…" : "Синхронизировать сейчас"}
+                </Button>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
       <SectionTitle>Система</SectionTitle>
       <Card>
         <Row label="Сервер и база">
@@ -106,7 +147,7 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
           {me.setup.google_configured ? <Badge tone="good">заданы</Badge> : <Badge tone="warn">не заданы</Badge>}
         </Row>
         <Row label="Часовой пояс">{me.settings.timezone}</Row>
-        <Row label="Версия">0.2.0 · Фаза 2</Row>
+        <Row label="Версия">0.3.0 · Фаза 3</Row>
       </Card>
     </div>
   );
