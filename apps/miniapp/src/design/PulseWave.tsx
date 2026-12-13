@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { createWaveGL } from "./waveGL";
 
 export interface PulseWaveHandle { burst(): void }
 
@@ -46,13 +47,44 @@ export function PulseWave({ size = 320, energy = 0.5, mood = 0, ref }: {
 
   useEffect(() => {
     const c = canvas.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx) return;
+    if (!c) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    // Preferred path: GPU shader ("Моя волна"-style soft sun). The edge is soft anyway, so 1.5x is plenty.
+    const glDraw = createWaveGL(c, Math.round(size * Math.min(1.5, window.devicePixelRatio || 1)));
+    if (glDraw) {
+      let raf = 0, t = 0, last = performance.now(), m = moodRef.current, visible = true;
+      const frame = (now: number) => {
+        raf = 0;
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        kick.current *= Math.pow(0.03, dt);
+        m += (moodRef.current - m) * Math.min(1, dt * 2);
+        t += dt * (0.7 + energyRef.current * 0.8 + kick.current * 2.5);
+        glDraw({ t: t + 10, kick: kick.current, mood: m, energy: energyRef.current });
+        if (!still && visible && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
+      };
+      const resume = () => {
+        if (raf || still || !visible || document.visibilityState !== "visible") return;
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+      document.addEventListener("visibilitychange", resume);
+      const io = typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([en]) => { visible = en.isIntersecting; resume(); })
+        : null;
+      io?.observe(c);
+      return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", resume); io?.disconnect(); };
+    }
+
+    // Fallback without WebGL: Canvas 2D liquid drop.
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = size * dpr;
     c.height = size * dpr;
     ctx.scale(dpr, dpr);
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const s = size, cx = s / 2, cy = s / 2;
 
     // Contour: K control points, each radius driven by a few slow, incommensurate sines (smooth noise).

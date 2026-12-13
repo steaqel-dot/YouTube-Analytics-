@@ -285,22 +285,20 @@ function Hero({ live, subs, tz, trend, days, onPlay }: {
 
   return (
     <div className="relative -mx-4 px-4">
-      <div className="pointer-events-none absolute inset-x-0 -top-24 h-[460px]"
-        style={{ background: "radial-gradient(60% 55% at 50% 45%, rgba(139,92,246,0.28), rgba(255,92,138,0.12) 45%, rgba(13,13,16,0) 75%)" }} />
       <button onClick={cycle} aria-label="Сменить показатель"
-        className="relative mx-auto mt-1 flex h-[320px] w-[320px] items-center justify-center transition active:scale-[0.97]">
-        <div className="absolute inset-0">
-          <PulseWave ref={wave} size={320} energy={energy} mood={trend === null ? 0 : Math.max(-1, Math.min(1, trend / 30))} />
+        className="relative -mx-4 mt-1 flex h-[380px] w-[calc(100%+2rem)] items-center justify-center overflow-x-clip transition active:scale-[0.98]">
+        <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          <PulseWave ref={wave} size={460} energy={energy} mood={trend === null ? 0 : Math.max(-1, Math.min(1, trend / 30))} />
         </div>
-        <div key={mode} className="kairo-pop relative text-center">
-          <div className="text-[11px] font-bold tracking-[0.2em] text-white/80">ПУЛЬС КАНАЛА</div>
-          <div className="tabular mt-1 text-[46px] font-extrabold leading-none tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,0.4)]">
+        <div key={mode} className="kairo-pop relative text-center text-[#1a1020]">
+          <div className="text-[11px] font-extrabold tracking-[0.2em] opacity-70">ПУЛЬС КАНАЛА</div>
+          <div className="tabular mt-1 text-[48px] font-extrabold leading-none tracking-tight">
             {v === null ? "—" : <CountUp value={v} fmt={compact} />}
           </div>
-          <div className="mt-1.5 text-xs font-semibold text-white/85">{caption[mode]}</div>
+          <div className="mx-auto mt-2 w-fit rounded-full bg-black/10 px-3 py-1 text-xs font-bold">{caption[mode]}</div>
         </div>
       </button>
-      <div className="relative -mt-3 flex items-center justify-center gap-2 text-xs font-bold">
+      <div className="relative mt-1 flex items-center justify-center gap-2 text-xs font-bold">
         {live.views_last_hour !== null ? (
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur">
             <span className="relative flex h-2 w-2">
