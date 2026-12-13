@@ -80,14 +80,15 @@ export function App() {
   const me = auth.me;
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between px-5 pb-1 pt-4">
+      <header className="flex items-center justify-between px-5 pb-1"
+        style={{ paddingTop: "calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px) + 16px)" }}>
         <Logo small />
         {!me.channel && (
           <div className="rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-text/80">Канал не подключён</div>
         )}
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-24">
-        {tab === "overview" && <Overview me={me} />}
+        {tab === "overview" && <Overview me={me} onRefresh={() => load(true)} />}
         {tab === "content" && <Content me={me} />}
         {tab === "audience" && <Audience me={me} />}
         {tab === "analyst" && <Analyst me={me} />}

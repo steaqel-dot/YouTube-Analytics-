@@ -10,6 +10,9 @@ interface WebApp {
   expand(): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
+  isVersionAtLeast?(version: string): boolean;
+  requestFullscreen?(): void;
+  disableVerticalSwipes?(): void;
   openLink(url: string, options?: { try_instant_view?: boolean }): void;
   HapticFeedback?: {
     impactOccurred(style: "light" | "medium" | "heavy" | "rigid" | "soft"): void;
@@ -40,6 +43,13 @@ export function initTelegram(): void {
     wa.setBackgroundColor("#0d0d10");
   } catch {
     /* older clients */
+  }
+  const atLeast = (v: string) => { try { return wa.isVersionAtLeast?.(v) ?? false; } catch { return false; } };
+  // Pull-down is ours (refresh), not Telegram's "minimize".
+  if (atLeast("7.7")) try { wa.disableVerticalSwipes?.(); } catch { /* ignore */ }
+  // Full screen on phones; Telegram exposes its own button area via --tg-*-safe-area-inset-* CSS vars.
+  if (atLeast("8.0") && (wa.platform === "ios" || wa.platform === "android")) {
+    try { wa.requestFullscreen?.(); } catch { /* ignore */ }
   }
 }
 
