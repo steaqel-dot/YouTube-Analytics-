@@ -1,5 +1,5 @@
-// GPU renderer for the hero wave: a soft, smooth body of flowing colour (pink core, pink, violet,
-// blue, cyan accents) whose edge is shaped by slow noise in polar coordinates and whose colour bands
+// GPU renderer for the hero wave: a soft, smooth body of flowing colour (white core, pink, blue
+// with drifting pink/blue islands) whose edge is shaped by slow noise in polar coordinates and whose colour bands
 // curl along a domain-warped flow field. One full-screen quad, one fragment shader.
 
 export interface WaveState { t: number; kick: number; mood: number; energy: number }
@@ -52,24 +52,26 @@ void main(){
   float outer = smoothstep(0.2, 0.95, r);
   float rr = r * (1.0 - 0.12 * kick - breathe) - 0.06 * q.x - 0.11 * lobes * outer;
 
-  // Brand palette: soft pink core -> pink -> violet -> blue, cyan accents. mood tints warm/cold.
+  // Palette: white core, pink, blue — crisp transitions so each colour reads clearly. mood tints it.
   float warm = clamp(mood, 0.0, 1.0), cold = clamp(-mood, 0.0, 1.0);
-  vec3 cCore = mix(mix(vec3(1.0, 0.86, 0.94), vec3(1.0, 0.88, 0.80), warm), vec3(0.86, 0.92, 1.0), cold);
-  vec3 cPink = mix(mix(vec3(1.0, 0.36, 0.66), vec3(1.0, 0.42, 0.45), warm * 0.6), vec3(0.75, 0.45, 1.0), cold);
-  vec3 cViolet = mix(vec3(0.58, 0.36, 1.0), vec3(0.40, 0.40, 1.0), cold);
-  vec3 cBlue = mix(vec3(0.24, 0.48, 1.0), vec3(0.16, 0.62, 1.0), cold);
-  vec3 cCyan = vec3(0.36, 0.86, 1.0);
+  vec3 cWhite = vec3(1.0, 0.97, 0.99);
+  vec3 cPink = mix(mix(vec3(1.0, 0.30, 0.62), vec3(1.0, 0.28, 0.50), warm), vec3(0.95, 0.42, 0.85), cold);
+  vec3 cBlue = mix(vec3(0.16, 0.42, 1.0), vec3(0.10, 0.55, 1.0), cold);
+  vec3 cDeep = vec3(0.12, 0.22, 0.95);
 
-  // Colour bands follow the flow, so they drift and curl inside the shape.
-  float band = rr + 0.08 * flow;
-  vec3 col = cCore;
-  col = mix(col, cPink, smoothstep(0.08, 0.46, band));
-  col = mix(col, cViolet, smoothstep(0.38, 0.72, band));
-  col = mix(col, cBlue, smoothstep(0.62, 0.92, band));
-  float accent = smoothstep(0.25, 0.9, snoise(uv * 0.6 + q * 0.4 + vec2(-t * 0.09, t * 0.07) + 3.7));
-  col = mix(col, cCyan, accent * smoothstep(0.45, 0.8, rr) * 0.75);
-  // Soft sheen moving across the body.
-  col += 0.10 * smoothstep(0.3, 1.0, flow) * (1.0 - outer);
+  // Colour regions follow the flow; narrow transitions keep the edges between colours visible.
+  float band = rr + 0.10 * flow;
+  vec3 col = cWhite;
+  col = mix(col, cPink, smoothstep(0.31, 0.39, band));
+  col = mix(col, cBlue, smoothstep(0.57, 0.65, band));
+  col = mix(col, cDeep, smoothstep(0.80, 0.92, band) * 0.6);
+  // Pink and blue islands swapping places inside the body.
+  float isle = snoise(uv * 0.75 + q * 0.5 + vec2(-t * 0.09, t * 0.07) + 3.7);
+  float inBody = smoothstep(0.38, 0.46, band) * (1.0 - smoothstep(0.86, 0.95, band));
+  col = mix(col, cBlue, smoothstep(0.35, 0.45, isle) * inBody * (1.0 - smoothstep(0.57, 0.65, band)));
+  col = mix(col, cPink, smoothstep(0.35, 0.45, -isle) * inBody * smoothstep(0.57, 0.65, band));
+  // Subtle sheen.
+  col += 0.06 * smoothstep(0.4, 1.0, flow) * (1.0 - outer);
 
   float alpha = 1.0 - smoothstep(0.58, 1.0, rr);
   alpha = alpha * alpha * (3.0 - 2.0 * alpha);
