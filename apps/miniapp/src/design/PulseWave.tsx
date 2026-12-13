@@ -64,9 +64,9 @@ export function PulseWave({ size = 320, energy = 0.5, mood = 0, ref }: {
         kick.current *= Math.pow(0.03, dt);
         // Soft automatic "beat": a gentle swell every ~2–3 s, livelier when the channel is busy.
         beat -= dt;
-        if (beat <= 0) { kick.current = Math.max(kick.current, 0.25 + energyRef.current * 0.25); beat = 2.8 - energyRef.current * 0.9; }
+        if (beat <= 0) { kick.current = Math.max(kick.current, 0.1 + energyRef.current * 0.1); beat = 3.2 - energyRef.current * 0.8; }
         m += (moodRef.current - m) * Math.min(1, dt * 2);
-        t += dt * (0.9 + energyRef.current * 0.9 + kick.current * 2.2);
+        t += dt * (0.85 + energyRef.current * 0.6 + kick.current * 1.2);
         glDraw({ t: t + 10, kick: kick.current, mood: m, energy: energyRef.current });
         if (!still && visible && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
       };

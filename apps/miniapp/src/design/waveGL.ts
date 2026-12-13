@@ -38,45 +38,68 @@ float snoise(vec2 v){
   return 130.0 * dot(m, g);
 }
 
+// One colour mass: a soft-edged shape around centre c whose outline is low-frequency noise on the
+// unit circle (seamless). Returns coverage 0..1; soft controls how feathered the edge is.
+float mass(vec2 uv, vec2 c, float R, float amp, float seed, float soft){
+  vec2 v = uv - c;
+  float r = length(v);
+  vec2 d = v / max(r, 1e-4);
+  float n = 0.65 * snoise(d * 0.9 + vec2(t * 0.22 + seed, seed * 1.7))
+          + 0.35 * snoise(d * 1.9 + vec2(seed * 2.3, -t * 0.28));
+  float k = r / (R * (1.0 + amp * n));
+  return 1.0 - smoothstep(1.0 - soft, 1.0 + soft, k);
+}
+
 void main(){
-  vec2 uv = 1.18 * (gl_FragCoord.xy - 0.5 * res) / (0.5 * min(res.x, res.y));
+  vec2 uv = 1.1 * (gl_FragCoord.xy - 0.5 * res) / (0.5 * min(res.x, res.y));
   float r = length(uv);
   vec2 dir = uv / max(r, 1e-4);
+  float cold = clamp(-mood, 0.0, 1.0), warm = clamp(mood, 0.0, 1.0);
 
-  // Domain-warped flow field: two layers of noise feeding each other give slow, liquid swirls.
-  vec2 q = vec2(snoise(uv * 0.65 + vec2(t * 0.13, -t * 0.10)), snoise(uv * 0.65 + vec2(-t * 0.11, t * 0.12) + 5.2));
-  float flow = snoise(uv * 0.9 + q * 0.7 + vec2(t * 0.07, 0.0));
-  // Edge: only broad lobes (sampled on the unit circle, seamless), no spikes -> smooth silhouette.
-  float lobes = snoise(dir * 0.9 + vec2(t * 0.16, t * 0.12)) + 0.35 * snoise(dir * 1.7 - vec2(t * 0.2, -t * 0.05));
-  float breathe = 0.035 * sin(t * 1.4) + 0.02 * sin(t * 2.3 + 1.0);
-  float outer = smoothstep(0.2, 0.95, r);
-  float rr = r * (1.0 - 0.12 * kick - breathe) - 0.06 * q.x - 0.11 * lobes * outer;
+  vec3 cPink = vec3(1.0, 0.17, 0.56);
+  vec3 cHot = vec3(1.0, 0.36, 0.72);
+  vec3 cBlue = vec3(0.52, 0.84, 1.0);
+  vec3 cIce = vec3(0.80, 0.93, 1.0);
+  vec3 cWhite = vec3(1.0, 0.98, 1.0);
+  float sw = 1.0 + 0.08 * kick;
 
-  // Palette: white core, pink, blue — crisp transitions so each colour reads clearly. mood tints it.
-  float warm = clamp(mood, 0.0, 1.0), cold = clamp(-mood, 0.0, 1.0);
-  vec3 cWhite = vec3(1.0, 0.97, 0.99);
-  vec3 cPink = mix(mix(vec3(1.0, 0.30, 0.62), vec3(1.0, 0.28, 0.50), warm), vec3(0.95, 0.42, 0.85), cold);
-  vec3 cBlue = mix(vec3(0.16, 0.42, 1.0), vec3(0.10, 0.55, 1.0), cold);
-  vec3 cDeep = vec3(0.12, 0.22, 0.95);
+  vec3 col = vec3(0.0);
+  float a = 0.0;
 
-  // Colour regions follow the flow; narrow transitions keep the edges between colours visible.
-  float band = rr + 0.10 * flow;
-  vec3 col = cWhite;
-  col = mix(col, cPink, smoothstep(0.31, 0.39, band));
-  col = mix(col, cBlue, smoothstep(0.57, 0.65, band));
-  col = mix(col, cDeep, smoothstep(0.80, 0.92, band) * 0.6);
-  // Pink and blue islands swapping places inside the body.
-  float isle = snoise(uv * 0.75 + q * 0.5 + vec2(-t * 0.09, t * 0.07) + 3.7);
-  float inBody = smoothstep(0.38, 0.46, band) * (1.0 - smoothstep(0.86, 0.95, band));
-  col = mix(col, cBlue, smoothstep(0.35, 0.45, isle) * inBody * (1.0 - smoothstep(0.57, 0.65, band)));
-  col = mix(col, cPink, smoothstep(0.35, 0.45, -isle) * inBody * smoothstep(0.57, 0.65, band));
-  // Subtle sheen.
-  col += 0.06 * smoothstep(0.4, 1.0, flow) * (1.0 - outer);
+  // 1) Outer halo with soft radial rays (feathered, like motion blur outwards).
+  float rays = 0.55 * snoise(dir * 6.5 + vec2(0.0, t * 0.12)) + 0.45 * snoise(dir * 13.0 - vec2(t * 0.15, 0.0));
+  float halo = mass(uv, vec2(0.0), 0.80 * sw, 0.12 + 0.06 * rays, 11.0, 0.55);
+  float hueH = 0.5 + 0.5 * snoise(dir * 1.2 + vec2(t * 0.1, 3.0));
+  vec3 haloCol = mix(cBlue, cPink, smoothstep(0.25, 0.75, hueH));
+  float ha = halo * 0.8;
+  col = mix(col, haloCol, ha); a = a + ha * (1.0 - a);
 
-  float alpha = 1.0 - smoothstep(0.58, 1.0, rr);
-  alpha = alpha * alpha * (3.0 - 2.0 * alpha);
-  alpha *= 1.0 - smoothstep(0.85, 1.2, r);
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0) * alpha, alpha);
+  // 2) Large masses orbiting the centre and sliding over each other.
+  float o1 = t * 0.23, o2 = -t * 0.19 + 2.2, o3 = t * 0.31 + 4.1;
+  float mB = mass(uv, 0.24 * vec2(cos(o1), sin(o1)), (0.56 + 0.06 * cold) * sw, 0.22, 1.0, 0.34);
+  col = mix(col, cBlue, mB * 0.95); a = a + mB * 0.95 * (1.0 - a);
+  float mP = mass(uv, 0.26 * vec2(cos(o2), sin(o2)), (0.54 + 0.06 * warm) * sw, 0.24, 5.0, 0.32);
+  col = mix(col, cPink, mP * 0.95); a = a + mP * 0.95 * (1.0 - a);
+  float mI = mass(uv, 0.36 * vec2(cos(o3), sin(o3 * 1.2)), 0.30 * sw, 0.3, 9.0, 0.4);
+  col = mix(col, mix(cIce, cHot, 0.5 + 0.5 * sin(t * 0.4)), mI * 0.8); a = a + mI * 0.8 * (1.0 - a);
+
+  // 3) Bright core: the most solid layer, slightly off-centre, irregular but smooth.
+  vec2 cc = 0.07 * vec2(cos(t * 0.37), sin(t * 0.29));
+  float core = mass(uv, cc, 0.42 * sw, 0.2, 17.0, 0.2);
+  vec3 coreCol = mix(cWhite, vec3(1.0, 0.86, 0.94), 0.5 + 0.5 * snoise(uv * 1.4 + vec2(t * 0.2, 0.0)));
+  // Thin light folds inside the core.
+  float fold = 1.0 - smoothstep(0.0, 0.09, abs(snoise(uv * 1.6 + vec2(t * 0.14, -t * 0.1))));
+  coreCol = mix(coreCol, vec3(1.0), fold * 0.35);
+  col = mix(col, coreCol, core); a = a + core * (1.0 - a);
+
+  // 4) Occasional light flash drifting through the core.
+  float fl = smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(t * 0.33) * cos(t * 0.21));
+  vec2 fc = 0.12 * vec2(cos(t * 0.5 + 1.0), sin(t * 0.43));
+  float flash = mass(uv, fc, 0.16, 0.35, 23.0, 0.35) * fl;
+  col = mix(col, vec3(1.0), flash * 0.85);
+
+  a *= 1.0 - smoothstep(0.7, 1.15, r);
+  gl_FragColor = vec4(col * a, a);
 }`;
 
 function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
