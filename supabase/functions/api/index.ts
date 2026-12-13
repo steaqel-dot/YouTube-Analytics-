@@ -6,7 +6,10 @@ import { audit, db } from "../_shared/db.ts";
 import { disconnect, NotConnectedError, oauthConfig, startAuthorization } from "../_shared/google.ts";
 import { fetchMyChannels, syncChannel } from "../_shared/channel.ts";
 import { GoogleApiError } from "../_shared/retry.ts";
-import { audience, overview, syncStatus, videoDetail, videos } from "./analytics.ts";
+import {
+  analystView, audience, overview, reportSettings, syncStatus, updateReportSettings, videoDetail, videos,
+} from "./analytics.ts";
+import { deliverReport, recentReports } from "../_shared/report.ts";
 
 function route(req: Request): string {
   // Hosted path looks like /api/<route> (function name first); keep only <route>.
@@ -148,6 +151,33 @@ Deno.serve(async (req) => {
             (select decrypted_secret from vault.decrypted_secrets where name = 'kairo_cron_secret')),
           body := '{}'::jsonb, timeout_milliseconds := 150000) as request_id`;
       return json(req, 202, { started: true, request_id: r.request_id });
+    }
+    if (req.method === "GET" && r === "/analyst") {
+      await requireOwner(req);
+      return json(req, 200, await analystView());
+    }
+    if (req.method === "GET" && r === "/reports") {
+      await requireOwner(req);
+      return json(req, 200, { settings: await reportSettings(), reports: await recentReports() });
+    }
+    if (req.method === "POST" && r === "/reports/settings") {
+      const user = await requireOwner(req);
+      const body = await req.json().catch(() => ({}));
+      await audit("report_settings_changed", user.id, body);
+      return json(req, 200, { settings: await updateReportSettings(body) });
+    }
+    if (req.method === "POST" && r === "/reports/test") {
+      const user = await requireOwner(req);
+      const [recent] = await db()`select 1 from kairo.reports where kind = 'custom' and generated_at > now() - interval '1 minute'`;
+      if (recent) throw new HttpError(429, "too_often", "Тестовый отчёт можно отправлять раз в минуту");
+      await audit("report_test", user.id);
+      const stamp = new Date().toISOString().slice(0, 10);
+      try {
+        await deliverReport("custom", stamp, stamp, true);
+      } catch (e) {
+        throw new HttpError(502, "report_failed", `Не удалось отправить отчёт: ${e instanceof Error ? e.message : e}`);
+      }
+      return json(req, 200, { sent: true });
     }
     throw new HttpError(404, "not_found", "Неизвестный маршрут");
   } catch (e) {

@@ -4,6 +4,8 @@ import { db } from "./db.ts";
 import { getAccessToken, NotConnectedError, SCOPE_MONETARY, youtubeAnalytics, youtubeData } from "./google.ts";
 import { fetchMyChannels, syncChannel } from "./channel.ts";
 import { GoogleApiError, nextPacificMidnight } from "./retry.ts";
+import { runAnalyst } from "./insights.ts";
+import { deliverReport, type ReportKind } from "./report.ts";
 
 // ---------- dates ----------
 export function pacificToday(now = new Date()): string {
@@ -447,7 +449,45 @@ async function jobVideoRetentionFanout(_ctx: Ctx) {
   return { queued: vids.length };
 }
 
+// ---------- analyst + reports (database only, no YouTube quota) ----------
+async function jobAnalyst(_ctx: Ctx) {
+  const r = await runAnalyst();
+  return r ? { insights: r.insights, forecasts: r.forecasts } : { skipped: "no_channel" };
+}
+
+async function jobReport(_ctx: Ctx, params: { kind: ReportKind; period_start: string; period_end: string }) {
+  await runAnalyst(); // fresh insights for the report
+  return await deliverReport(params.kind, params.period_start, params.period_end);
+}
+
+/** Local wall-clock parts in the owner's timezone. */
+export function localParts(tz: string, now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    weekday: "short", hourCycle: "h23",
+  }).formatToParts(now).map((x) => [x.type, x.value]));
+  const dow = ({ Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 } as Record<string, number>)[p.weekday];
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, dow, day: Number(p.day) };
+}
+
+/** Which reports are due now: [kind, period_start, period_end] in the owner's local dates. */
+export function dueReports(
+  st: { timezone: string; report_daily_enabled: boolean; report_daily_time: string; report_weekly_enabled: boolean;
+        report_weekly_dow: number; report_monthly_enabled: boolean },
+  now = new Date(),
+): Array<[ReportKind, string, string]> {
+  const lp = localParts(st.timezone, now);
+  if (lp.time < String(st.report_daily_time).slice(0, 5)) return [];
+  const out: Array<[ReportKind, string, string]> = [];
+  if (st.report_daily_enabled) out.push(["daily", addDays(lp.date, -1), lp.date]);
+  if (st.report_weekly_enabled && lp.dow === st.report_weekly_dow) out.push(["weekly", addDays(lp.date, -7), lp.date]);
+  if (st.report_monthly_enabled && lp.day === 1) out.push(["monthly", addDays(lp.date, -30), lp.date]);
+  return out;
+}
+
 const HANDLERS: Record<string, (ctx: Ctx, params: never) => Promise<unknown>> = {
+  analyst: jobAnalyst,
+  report: jobReport as never,
   channel_breakdowns: jobChannelBreakdowns,
   video_retention: jobVideoRetention as never,
   video_retention_fanout: jobVideoRetentionFanout,
@@ -481,6 +521,13 @@ export async function schedule(ctx: Ctx) {
   await enqueue("channel_backfill", {}, `channel_backfill_plan:${ctx.channelId}`, 8);
   await enqueue("channel_breakdowns", {}, `channel_breakdowns:${today}`, 6);
   await enqueue("video_retention_fanout", {}, `video_retention_fanout:${today}`, 7);
+  await enqueue("analyst", {}, `analyst:${hour}`, 5);
+  const [st] = await sql`select * from kairo.app_settings where id = 1`;
+  if (st) {
+    for (const [kind, ps, pe] of dueReports(st as never)) {
+      await enqueue("report", { kind, period_start: ps, period_end: pe }, `report:${kind}:${pe}`, 2);
+    }
+  }
 }
 
 // ---------- runner ----------

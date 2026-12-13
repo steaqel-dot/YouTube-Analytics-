@@ -3,6 +3,7 @@ import { ApiError, apiGet, apiPost, type HealthResponse, type MeResponse, type S
 import { dateTime, num, shortDate } from "../lib/format";
 import { haptic } from "../lib/telegram";
 import { Badge, Button, Card, SectionTitle } from "../design/ui";
+import { Reports } from "./Reports";
 
 const SCOPE_MONETARY = "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
 
@@ -134,6 +135,8 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
         </>
       )}
 
+      {yt.status !== "not_connected" && <Reports tz={me.settings.timezone} />}
+
       <SectionTitle>Система</SectionTitle>
       <Card>
         <Row label="Сервер и база">
@@ -147,7 +150,7 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
           {me.setup.google_configured ? <Badge tone="good">заданы</Badge> : <Badge tone="warn">не заданы</Badge>}
         </Row>
         <Row label="Часовой пояс">{me.settings.timezone}</Row>
-        <Row label="Версия">0.4.0 · Фаза 4</Row>
+        <Row label="Версия">0.5.0 · Фаза 5</Row>
       </Card>
     </div>
   );

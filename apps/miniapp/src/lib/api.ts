@@ -20,16 +20,17 @@ export function apiGet<T>(path: string, opts: { auth?: boolean; signal?: AbortSi
   return request<T>("GET", path, opts);
 }
 
-export function apiPost<T>(path: string, opts: { signal?: AbortSignal } = {}): Promise<T> {
+export function apiPost<T>(path: string, opts: { signal?: AbortSignal; body?: unknown } = {}): Promise<T> {
   return request<T>("POST", path, opts);
 }
 
 async function request<T>(
   method: "GET" | "POST",
   path: string,
-  opts: { auth?: boolean; signal?: AbortSignal },
+  opts: { auth?: boolean; signal?: AbortSignal; body?: unknown },
 ): Promise<T> {
   const headers: Record<string, string> = {};
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (opts.auth !== false) {
     const initData = webApp()?.initData;
     if (!initData) throw new ApiError(0, "no_telegram", "Откройте приложение через Telegram-бота");
@@ -37,7 +38,10 @@ async function request<T>(
   }
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, signal: opts.signal });
+    res = await fetch(`${API_BASE}${path}`, {
+      method, headers, signal: opts.signal,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
   } catch {
     throw new ApiError(0, "network", "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.");
   }
@@ -168,4 +172,43 @@ export interface VideoDetail {
   snapshots: Array<{ at: string; views: number | null }>;
   retention: Array<{ x: number; y: number | null; rel: number | null }>;
   retention_period: { period_start: string; period_end: string } | null;
+}
+
+export type InsightTone = "positive" | "negative" | "neutral";
+export interface RuleStatus { id: string; label: string; status: "fired" | "quiet" | "insufficient"; reason?: string }
+export interface ForecastPoint { y: number; lo: number; hi: number; date?: string; at?: string; hours?: number }
+export interface Forecast {
+  target_scope: "channel" | "video";
+  target_id: string;
+  metric: "views_cumulative" | "views_daily" | "subscribers";
+  model: string;
+  generated_at: string;
+  training_from: string;
+  training_to: string;
+  horizon_days: number;
+  points: ForecastPoint[];
+  backtest_mape: number | null;
+  title: string | null;
+  actual: Array<{ x: string; y: number }>;
+}
+export interface AnalystResponse {
+  run: null | {
+    generated_at: string;
+    rules: RuleStatus[];
+    insights: Array<{ kind: string; tone: InsightTone; title: string; body: string }>;
+  };
+  forecasts: Forecast[];
+}
+export interface ReportSettings {
+  timezone: string;
+  report_daily_enabled: boolean;
+  report_daily_time: string;
+  report_weekly_enabled: boolean;
+  report_weekly_dow: number;
+  report_monthly_enabled: boolean;
+}
+export interface ReportsResponse {
+  settings: ReportSettings;
+  reports: Array<{ id: number; kind: string; period_start: string; period_end: string; status: string;
+    generated_at: string; delivered_at: string | null; error: string | null }>;
 }

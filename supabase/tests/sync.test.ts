@@ -27,3 +27,21 @@ Deno.test("analytics rows map to column names", () => {
   assertEquals(r, [{ day: "2026-12-01", views: 5 }]);
   assertEquals(toObjects({}), []);
 });
+
+import { dueReports, localParts } from "../functions/_shared/sync.ts";
+
+const ST = { timezone: "Asia/Almaty", report_daily_enabled: true, report_daily_time: "09:00:00",
+  report_weekly_enabled: true, report_weekly_dow: 1, report_monthly_enabled: true };
+
+Deno.test("localParts converts to Almaty (UTC+5)", () => {
+  const p = localParts("Asia/Almaty", new Date("2026-12-13T03:59:00Z"));
+  assertEquals([p.date, p.time, p.dow], ["2026-12-13", "08:59", 7]);
+});
+
+Deno.test("dueReports: nothing before 09:00, daily after, weekly on Monday, monthly on the 1st", () => {
+  assertEquals(dueReports(ST, new Date("2026-12-13T03:59:00Z")), []);
+  assertEquals(dueReports(ST, new Date("2026-12-13T04:00:00Z")), [["daily", "2026-12-12", "2026-12-13"]]);
+  assertEquals(dueReports(ST, new Date("2026-12-14T05:00:00Z")).map((r) => r[0]), ["daily", "weekly"]);
+  assertEquals(dueReports(ST, new Date("2027-01-01T10:00:00Z")).map((r) => r[0]), ["daily", "monthly"]);
+  assertEquals(dueReports({ ...ST, report_daily_enabled: false }, new Date("2026-12-13T04:00:00Z")), []);
+});

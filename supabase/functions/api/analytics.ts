@@ -1,5 +1,6 @@
 // Read-only analytics endpoints for the Mini App. Only stored, real data; nulls stay nulls.
 import { db } from "../_shared/db.ts";
+import { latestInsights } from "../_shared/insights.ts";
 
 function addDays(date: string, days: number): string {
   const d = new Date(date + "T00:00:00Z");
@@ -222,4 +223,62 @@ export async function videoDetail(videoId: string) {
         rel: n(r.relative_retention_performance) }))
     : [];
   return { video: v, daily, snapshots, retention, retention_period: last ?? null };
+}
+
+/** Analyst tab: latest rule run, insights and the newest forecast per target with its actual history. */
+export async function analystView() {
+  const sql = db();
+  const run = await latestInsights();
+  const fc = await sql`
+    select distinct on (f.target_scope, f.target_id, f.metric)
+           f.target_scope, f.target_id, f.metric, f.model, f.generated_at, f.training_from::text,
+           f.training_to::text, f.horizon_days, f.points, f.backtest_mape::float8 as backtest_mape, v.title
+      from kairo.forecasts f left join kairo.videos v on f.target_scope = 'video' and v.video_id = f.target_id
+     where f.generated_at > now() - interval '2 days'
+     order by f.target_scope, f.target_id, f.metric, f.generated_at desc`;
+  const forecasts = [];
+  for (const f of fc) {
+    let actual: Array<{ x: string; y: number }> = [];
+    if (f.metric === "views_cumulative") {
+      actual = (await sql`
+        select date_trunc('hour', captured_at) as h, max(view_count)::bigint as y from kairo.video_snapshots
+         where video_id = ${f.target_id} group by 1 order by 1`).map((r) => ({ x: new Date(r.h).toISOString(), y: Number(r.y) }));
+    } else if (f.metric === "views_daily") {
+      actual = (await sql`select date::text as x, views::bigint as y from kairo.channel_daily
+                           where channel_id = ${f.target_id} and views is not null and date > current_date - 60
+                           order by date`).map((r) => ({ x: r.x, y: Number(r.y) }));
+    } else if (f.metric === "subscribers") {
+      actual = (await sql`select date_trunc('hour', captured_at) as h, max(subscriber_count)::bigint as y
+                           from kairo.channel_snapshots where channel_id = ${f.target_id}
+                            and captured_at > now() - interval '14 days' group by 1 order by 1`)
+        .map((r) => ({ x: new Date(r.h).toISOString(), y: Number(r.y) }));
+    }
+    forecasts.push({ ...f, actual });
+  }
+  return { run, forecasts };
+}
+
+export async function reportSettings() {
+  const [s] = await db()`select timezone, report_daily_enabled, to_char(report_daily_time, 'HH24:MI') as report_daily_time,
+                                report_weekly_enabled, report_weekly_dow, report_monthly_enabled
+                           from kairo.app_settings where id = 1`;
+  return s;
+}
+
+export async function updateReportSettings(b: Record<string, unknown>) {
+  const sql = db();
+  const patch: Record<string, unknown> = {};
+  for (const k of ["report_daily_enabled", "report_weekly_enabled", "report_monthly_enabled"]) {
+    if (typeof b[k] === "boolean") patch[k] = b[k];
+  }
+  if (typeof b.report_daily_time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.report_daily_time)) {
+    patch.report_daily_time = b.report_daily_time;
+  }
+  if (Number.isInteger(b.report_weekly_dow) && Number(b.report_weekly_dow) >= 1 && Number(b.report_weekly_dow) <= 7) {
+    patch.report_weekly_dow = b.report_weekly_dow;
+  }
+  if (Object.keys(patch).length) {
+    await sql`update kairo.app_settings set ${sql(patch as never)}, updated_at = now() where id = 1`;
+  }
+  return await reportSettings();
 }

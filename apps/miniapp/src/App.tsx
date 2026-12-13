@@ -6,13 +6,15 @@ import { Overview } from "./screens/Overview";
 import { Content } from "./screens/Content";
 import { Audience } from "./screens/Audience";
 import { Settings } from "./screens/Settings";
+import { Analyst } from "./screens/Analyst";
 import { Landing } from "./screens/Landing";
 
-type Tab = "overview" | "content" | "audience" | "settings";
+type Tab = "overview" | "content" | "audience" | "analyst" | "settings";
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Обзор", icon: "◎" },
   { id: "content", label: "Контент", icon: "▶" },
   { id: "audience", label: "Аудитория", icon: "◍" },
+  { id: "analyst", label: "Аналитик", icon: "✦" },
   { id: "settings", label: "Ещё", icon: "⋯" },
 ];
 
@@ -87,9 +89,10 @@ export function App() {
         {tab === "overview" && <Overview me={me} />}
         {tab === "content" && <Content me={me} />}
         {tab === "audience" && <Audience me={me} />}
+        {tab === "analyst" && <Analyst me={me} />}
         {tab === "settings" && <Settings me={me} onChanged={() => void load(true)} />}
       </main>
-      <nav className="safe-bottom grid grid-cols-4 border-t border-line bg-surface/90 pt-2 backdrop-blur">
+      <nav className="safe-bottom grid grid-cols-5 border-t border-line bg-surface/90 pt-2 backdrop-blur">
         {TABS.map((t) => (
           <button
             key={t.id}
