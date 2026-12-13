@@ -8,14 +8,15 @@ import { Audience } from "./screens/Audience";
 import { Settings } from "./screens/Settings";
 import { Analyst } from "./screens/Analyst";
 import { Landing } from "./screens/Landing";
+import { Icon } from "./design/icons";
 
 type Tab = "overview" | "content" | "audience" | "analyst" | "settings";
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: "overview", label: "Обзор", icon: "◎" },
-  { id: "content", label: "Контент", icon: "▶" },
-  { id: "audience", label: "Аудитория", icon: "◍" },
-  { id: "analyst", label: "Аналитик", icon: "✦" },
-  { id: "settings", label: "Ещё", icon: "⋯" },
+const TABS: { id: Tab; label: string }[] = [
+  { id: "overview", label: "Обзор" },
+  { id: "content", label: "Видео" },
+  { id: "audience", label: "Аудитория" },
+  { id: "analyst", label: "Аналитик" },
+  { id: "settings", label: "Ещё" },
 ];
 
 function useHashTab(): [Tab, (t: Tab) => void] {
@@ -79,20 +80,20 @@ export function App() {
   const me = auth.me;
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between px-5 pb-2 pt-4">
+      <header className="flex items-center justify-between px-5 pb-1 pt-4">
         <Logo small />
-        <div className="text-right text-xs text-muted">
+        <div className="max-w-[45%] truncate rounded-full bg-surface px-3 py-1.5 text-right text-xs font-semibold text-text/80">
           {me.channel?.title ?? "Канал не подключён"}
         </div>
       </header>
-      <main className="flex-1 overflow-y-auto px-4 pb-6">
+      <main className="flex-1 overflow-y-auto px-4 pb-24">
         {tab === "overview" && <Overview me={me} />}
         {tab === "content" && <Content me={me} />}
         {tab === "audience" && <Audience me={me} />}
         {tab === "analyst" && <Analyst me={me} />}
         {tab === "settings" && <Settings me={me} onChanged={() => void load(true)} />}
       </main>
-      <nav className="safe-bottom grid grid-cols-5 border-t border-line bg-surface/90 pt-2 backdrop-blur">
+      <nav className="nav-fade safe-bottom fixed inset-x-0 bottom-0 grid grid-cols-5 pt-6">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -100,9 +101,9 @@ export function App() {
               haptic("select");
               setTab(t.id);
             }}
-            className={`flex flex-col items-center gap-0.5 py-1 text-[11px] ${tab === t.id ? "text-text" : "text-muted"}`}
+            className={`flex flex-col items-center gap-1 py-1 text-[10.5px] font-semibold transition ${tab === t.id ? "text-text" : "text-muted"}`}
           >
-            <span className={`text-lg leading-none ${tab === t.id ? "kairo-gradient-text" : ""}`}>{t.icon}</span>
+            <Icon name={t.id} size={23} fill={t.id === "analyst" && tab === t.id} />
             {t.label}
           </button>
         ))}
@@ -114,9 +115,11 @@ export function App() {
 export function Logo({ small = false }: { small?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <div className={`kairo-gradient rounded-xl ${small ? "h-7 w-7" : "h-12 w-12"}`} />
-      <div className={`font-bold tracking-[0.18em] ${small ? "text-sm" : "text-xl"}`}>
-        KAIRO <span className="kairo-gradient-text">ANALYTICS</span>
+      <div className={`kairo-gradient flex items-center justify-center rounded-full ${small ? "h-8 w-8" : "h-12 w-12"}`}>
+        <Icon name="play" size={small ? 14 : 20} fill className="text-white" />
+      </div>
+      <div className={`font-extrabold tracking-tight ${small ? "text-[17px]" : "text-2xl"}`}>
+        KAIRO <span className="kairo-gradient-text">Analytics</span>
       </div>
     </div>
   );
@@ -141,7 +144,7 @@ function AuthError({ error, onRetry }: { error: ApiError; onRetry: () => void })
       <div className="text-lg font-semibold">{title}</div>
       <div className="text-sm text-muted">{text}</div>
       {yourId !== null && (
-        <div className="tabular select-all rounded-xl border border-line bg-surface px-4 py-3 text-2xl font-semibold">
+        <div className="tabular select-all rounded-[20px] bg-surface px-5 py-3 text-2xl font-extrabold">
           {yourId}
         </div>
       )}

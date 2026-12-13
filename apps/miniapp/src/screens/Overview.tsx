@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
 import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
-import { Badge, Button, Card, MetricTile, SectionTitle, Spinner } from "../design/ui";
+import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner, Wave } from "../design/ui";
 import { DailyBars } from "../design/DailyBars";
 
 export function ConnectCard({ me }: { me: MeResponse }) {
@@ -53,13 +53,17 @@ export function ConnectCard({ me }: { me: MeResponse }) {
 }
 
 const PERIODS = [7, 28, 90] as const;
+const COVERS = [
+  "linear-gradient(135deg,#ff5c8a,#8b5cf6)", "linear-gradient(135deg,#3b82f6,#8b5cf6)",
+  "linear-gradient(135deg,#ff8fb1,#ffb36b)", "linear-gradient(135deg,#8b5cf6,#22d3ee)", "linear-gradient(160deg,#ff5c8a,#3b82f6)",
+];
 
 function Delta({ cur, prev }: { cur: number | null | undefined; prev: number | null | undefined }) {
   const p = pctChange(cur, prev);
   if (p === null) return null;
   const up = p >= 0;
   return (
-    <span className={`text-[11px] font-medium ${up ? "text-good" : "text-bad"}`}>
+    <span className={`text-[11px] font-bold ${up ? "text-good" : "text-bad"}`}>
       {up ? "▲" : "▼"} {Math.abs(p).toFixed(p !== 0 && Math.abs(p) < 10 ? 1 : 0)}%
     </span>
   );
@@ -69,16 +73,16 @@ function Kpi({ label, value, cur, prev, reason }: {
   label: string; value: string | null; cur?: number | null; prev?: number | null; reason?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
-      <div className="text-xs text-muted">{label}</div>
+    <div className="rounded-[20px] bg-surface p-4">
+      <div className="text-xs font-medium text-muted">{label}</div>
       {value !== null ? (
-        <div className="mt-1 flex items-baseline gap-2">
-          <span className="tabular text-2xl font-semibold">{value}</span>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+          <span className="tabular text-[22px] font-extrabold tracking-tight">{value}</span>
           <Delta cur={cur} prev={prev} />
         </div>
       ) : (
         <>
-          <div className="mt-1 text-2xl font-semibold text-line">—</div>
+          <div className="mt-1 text-[22px] font-extrabold text-surface-2">—</div>
           <div className="mt-1 text-[11px] leading-tight text-muted">{reason ?? "Нет данных"}</div>
         </>
       )}
@@ -117,11 +121,11 @@ export function Overview({ me }: { me: MeResponse }) {
 
   return (
     <div>
-      <div className="mt-2 px-1">
-        <div className="text-2xl font-bold">
+      <div className="mt-3 px-1">
+        <div className="text-[28px] font-extrabold leading-tight tracking-tight">
           {me.channel?.title ?? (me.user.first_name ? `Привет, ${me.user.first_name}` : "Привет")}
         </div>
-        <div className="mt-1 text-sm text-muted">{me.channel?.handle ?? "Сводка канала"}</div>
+        <div className="mt-0.5 text-sm font-medium text-muted">{me.channel?.handle ?? "Сводка канала"}</div>
       </div>
 
       {!connected && <ConnectCard me={me} />}
@@ -131,30 +135,39 @@ export function Overview({ me }: { me: MeResponse }) {
 
       {live && (
         <>
-          <SectionTitle hint={`обновлено ${dateTime(live.captured_at, tz)}`}>Сейчас</SectionTitle>
-          <Card>
-            <div className="text-xs text-muted">Просмотры всех видео</div>
-            <div className="tabular mt-1 text-4xl font-bold">{num(live.views)}</div>
-            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
-              <div>
-                <div className="text-xs text-muted">За последний час</div>
-                <div className="tabular mt-0.5 text-lg font-semibold">
-                  {live.views_last_hour !== null ? signed(live.views_last_hour) : <span className="text-line">—</span>}
-                </div>
+          <div className="relative mx-auto mt-2 flex h-[300px] w-[300px] items-center justify-center">
+            <Wave size={300} className="absolute inset-0" />
+            <div className="relative text-center">
+              <div className="text-[11px] font-bold tracking-[0.2em] text-white/75">ПУЛЬС КАНАЛА</div>
+              <div className="tabular mt-1 text-[44px] font-extrabold leading-none tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
+                {compact(live.views)}
               </div>
-              <div>
-                <div className="text-xs text-muted">За 24 часа</div>
-                <div className="tabular mt-0.5 text-lg font-semibold">
-                  {live.views_last_24h !== null ? signed(live.views_last_24h) : <span className="text-line">—</span>}
+              <div className="mt-1 text-xs font-semibold text-white/80">просмотров всех видео</div>
+              {live.views_last_24h !== null && (
+                <div className="mt-3 inline-flex rounded-full bg-black/35 px-3 py-1 text-xs font-bold backdrop-blur">
+                  {signed(live.views_last_24h)} за 24 ч
                 </div>
+              )}
+            </div>
+          </div>
+          <div className="mt-1 text-center text-[11px] text-muted">обновлено {dateTime(live.captured_at, tz)}</div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-[20px] bg-surface p-4">
+              <div className="text-xs font-medium text-muted">Всего просмотров</div>
+              <div className="tabular mt-1 text-[22px] font-extrabold tracking-tight">{num(live.views)}</div>
+            </div>
+            <div className="rounded-[20px] bg-surface p-4">
+              <div className="text-xs font-medium text-muted">За последний час</div>
+              <div className="tabular mt-1 text-[22px] font-extrabold tracking-tight">
+                {live.views_last_hour !== null ? signed(live.views_last_hour) : <span className="text-surface-2">—</span>}
               </div>
             </div>
-            {(live.views_last_hour === null || live.views_last_24h === null) && (
-              <p className="mt-2 text-[11px] text-muted">
-                Прирост появится, когда накопится история снимков (каждые 10 минут для свежих видео).
-              </p>
-            )}
-          </Card>
+          </div>
+          {(live.views_last_hour === null || live.views_last_24h === null) && (
+            <p className="mt-2 px-1 text-[11px] text-muted">
+              Прирост появится, когда накопится история снимков (каждые 10 минут для свежих видео).
+            </p>
+          )}
           <div className="mt-3 grid grid-cols-3 gap-3">
             <MetricTile
               label="Подписчики"
@@ -162,7 +175,7 @@ export function Overview({ me }: { me: MeResponse }) {
               unavailableReason="Скрыты в настройках канала"
             />
             <MetricTile label="Лайки" value={num(live.likes)} />
-            <MetricTile label="Комментарии" value={num(live.comments)} />
+            <MetricTile label="Комменты" value={num(live.comments)} />
           </div>
           <p className="mt-2 px-1 text-[11px] text-muted">
             Публичные счётчики YouTube Data API. Подписчиков YouTube отдаёт округлёнными.
@@ -172,19 +185,10 @@ export function Overview({ me }: { me: MeResponse }) {
 
       {data && (
         <>
-          <div className="mt-6 flex items-center justify-between px-1">
-            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Аналитика</h2>
-            <div className="flex rounded-lg border border-line bg-surface p-0.5">
-              {PERIODS.map((p) => (
-                <button key={p} onClick={() => { haptic("tap"); setDays(p); }}
-                  className={`rounded-md px-2.5 py-1 text-xs ${days === p ? "bg-surface-2 text-text" : "text-muted"}`}>
-                  {p} дн
-                </button>
-              ))}
-            </div>
-          </div>
+          <SectionTitle>Аналитика</SectionTitle>
+          <Pills items={PERIODS.map((p) => [p, `${p} дней`] as const)} value={days} onChange={setDays} />
           {data.period && (
-            <p className="mb-2 mt-1 px-1 text-[11px] text-muted">
+            <p className="mb-3 mt-2 px-1 text-[11px] text-muted">
               {shortDate(data.period.start)} – {shortDate(data.period.end)} · сравнение с предыдущими {days} дн.
               YouTube Analytics публикует данные с задержкой 1–3 дня.
             </p>
@@ -214,16 +218,22 @@ export function Overview({ me }: { me: MeResponse }) {
 
           {data.top && data.top.length > 0 && (
             <>
-              <SectionTitle hint={`${days} дн`}>Лучшие видео</SectionTitle>
-              <Card className="divide-y divide-line p-0">
-                {data.top.map((v) => (
-                  <div key={v.video_id} className="flex items-center gap-3 px-4 py-3">
-                    {v.thumb && <img src={v.thumb} alt="" className="h-10 w-16 shrink-0 rounded-md object-cover" />}
-                    <div className="min-w-0 flex-1 truncate text-sm">{v.title}</div>
-                    <div className="tabular text-sm font-semibold">{compact(v.views)}</div>
+              <SectionTitle hint={`${days} дн`}>Залетевшие видео</SectionTitle>
+              <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+                {data.top.map((v, i) => (
+                  <div key={v.video_id} className="w-[148px] shrink-0">
+                    <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px]"
+                      style={{ background: COVERS[i % COVERS.length] }}>
+                      {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
+                      <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold backdrop-blur">
+                        #{i + 1}
+                      </span>
+                    </div>
+                    <div className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</div>
+                    <div className="tabular mt-0.5 text-xs font-medium text-muted">{compact(v.views)} просмотров</div>
                   </div>
                 ))}
-              </Card>
+              </div>
             </>
           )}
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 /** Single-series line with a tap/drag crosshair. x and y are numbers; labels come from formatters. */
 export function LineChart({ points, fmtX, fmtY, yMax, refY, refLabel }: {
@@ -11,6 +11,7 @@ export function LineChart({ points, fmtX, fmtY, yMax, refY, refLabel }: {
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
+  const gid = useId().replace(/:/g, "");
   if (points.length < 2) return null;
   const W = 340, H = 150, top = 14, bottom = 20, left = 2, right = 2;
   const x0 = points[0].x, x1 = points[points.length - 1].x;
@@ -37,6 +38,14 @@ export function LineChart({ points, fmtX, fmtY, yMax, refY, refLabel }: {
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full touch-none" role="img"
         onPointerDown={(e) => pick(e.clientX)} onPointerMove={(e) => e.buttons && pick(e.clientX)}
         onPointerLeave={() => setActive(null)}>
+        <defs>
+          <linearGradient id={`ls${gid}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#3b82f6" /><stop offset="0.5" stopColor="#8b5cf6" /><stop offset="1" stopColor="#ff5c8a" />
+          </linearGradient>
+          <linearGradient id={`la${gid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#8b5cf6" stopOpacity="0.35" /><stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         <line x1="0" x2={W} y1={H - bottom} y2={H - bottom} stroke="var(--color-line)" />
         {refY !== undefined && refY <= ymax && refY >= ymin && (
           <>
@@ -44,11 +53,12 @@ export function LineChart({ points, fmtX, fmtY, yMax, refY, refLabel }: {
             {refLabel && <text x={W} y={sy(refY) - 4} textAnchor="end" fontSize="10" fill="var(--color-muted)">{refLabel}</text>}
           </>
         )}
-        <path d={d} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={`${d} L${sx(x1).toFixed(1)},${H - bottom} L${sx(x0).toFixed(1)},${H - bottom} Z`} fill={`url(#la${gid})`} />
+        <path d={d} fill="none" stroke={`url(#ls${gid})`} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         {a && (
           <>
-            <line x1={sx(a.x)} x2={sx(a.x)} y1={top} y2={H - bottom} stroke="var(--color-muted)" />
-            <circle cx={sx(a.x)} cy={sy(a.y)} r="4.5" fill="#8b5cf6" stroke="var(--color-surface)" strokeWidth="2" />
+            <line x1={sx(a.x)} x2={sx(a.x)} y1={top} y2={H - bottom} stroke="#ffffff" strokeOpacity="0.35" />
+            <circle cx={sx(a.x)} cy={sy(a.y)} r="5" fill="#ffffff" stroke="#ff5c8a" strokeWidth="2" />
           </>
         )}
         <text x="0" y={H - 5} fontSize="10" fill="var(--color-muted)">{fmtX(x0)}</text>

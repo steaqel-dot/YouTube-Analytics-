@@ -24,35 +24,35 @@ export function VideoDetail({ videoId, tz }: { videoId: string; tz: string }) {
   const fmtTime = (t: number) => new Intl.DateTimeFormat("ru-RU", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
 
   return (
-    <div className="mt-3 space-y-4 border-t border-line pt-3">
+    <div className="mt-3 space-y-5 rounded-[18px] p-3" style={{ background: "linear-gradient(180deg,#5b1f4f,#2a1446 55%,#17171c)" }}>
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Рост просмотров</div>
+        <div className="mb-1 text-[15px] font-extrabold">Рост просмотров</div>
         {snaps.length >= 2
           ? <LineChart points={snaps} fmtX={fmtTime} fmtY={(y) => `${num(y)} просмотров`} />
-          : <p className="text-sm text-muted">Нужно минимум два снимка — они делаются каждые 10 минут.</p>}
+          : <p className="text-sm text-white/60">Нужно минимум два снимка — они делаются каждые 10 минут.</p>}
       </div>
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Удержание аудитории</div>
+        <div className="mb-1 text-[15px] font-extrabold">Удержание аудитории</div>
         {ret.length >= 2 ? (
           <>
             <LineChart points={ret} yMax={Math.max(100, ...ret.map((p) => p.y)) * 1.05} refY={100} refLabel="100%"
               fmtX={(x) => dur ? `${duration(x * dur)} (${Math.round(x * 100)}%)` : `${Math.round(x * 100)}% ролика`}
               fmtY={(y) => `${y.toFixed(0)}% зрителей`} />
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-1 text-[11px] text-white/60">
               Доля зрителей, которые смотрят этот момент. Больше 100% — момент пересматривают.
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-white/60">
             YouTube пока не отдал кривую удержания: она появляется через 1–3 дня и только при достаточном числе просмотров.
           </p>
         )}
       </div>
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Просмотры по дням (Analytics)</div>
+        <div className="mb-1 text-[15px] font-extrabold">Просмотры по дням (Analytics)</div>
         {hasDaily
           ? <DailyBars unit="просмотров" points={d.daily.map((p) => ({ date: p.date, value: p.views, final: p.is_final }))} />
-          : <p className="text-sm text-muted">Дневная аналитика появится через 1–3 дня после публикации.</p>}
+          : <p className="text-sm text-white/60">Дневная аналитика появится через 1–3 дня после публикации.</p>}
       </div>
     </div>
   );

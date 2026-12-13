@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
+import { haptic } from "../lib/telegram";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-surface p-4 ${className}`}>{children}</div>;
+  return <div className={`rounded-[20px] bg-surface p-4 ${className}`}>{children}</div>;
 }
 
 export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="mb-2 mt-6 flex items-baseline justify-between px-1">
-      <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted">{children}</h2>
-      {hint && <span className="text-xs text-muted">{hint}</span>}
+    <div className="mb-3 mt-7 flex items-baseline justify-between px-1">
+      <h2 className="text-[19px] font-extrabold tracking-tight">{children}</h2>
+      {hint && <span className="text-xs font-medium text-muted">{hint}</span>}
     </div>
   );
 }
@@ -19,14 +20,34 @@ const toneClass: Record<Tone, string> = {
   good: "bg-good/15 text-good",
   warn: "bg-warn/15 text-warn",
   bad: "bg-bad/15 text-bad",
-  accent: "bg-accent/20 text-violet-300",
+  accent: "bg-pink/15 text-[#ffc2dc]",
 };
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${toneClass[tone]}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${toneClass[tone]}`}>
       {children}
     </span>
+  );
+}
+
+/** Pill switcher (periods, tabs): active pill is white on black, like a music app. */
+export function Pills<T extends string | number>({ items, value, onChange, className = "" }: {
+  items: ReadonlyArray<readonly [T, string]>;
+  value: T;
+  onChange: (v: T) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`no-scrollbar flex gap-2 overflow-x-auto ${className}`}>
+      {items.map(([id, label]) => (
+        <button key={String(id)} onClick={() => { haptic("tap"); onChange(id); }}
+          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-95 ${
+            value === id ? "bg-white text-black" : "bg-surface-2 text-text/80"}`}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -42,13 +63,13 @@ export function MetricTile({
 }) {
   const hasValue = value !== undefined && value !== null;
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
-      <div className="text-xs text-muted">{label}</div>
+    <div className="rounded-[20px] bg-surface p-4">
+      <div className="text-xs font-medium text-muted">{label}</div>
       {hasValue ? (
-        <div className="tabular mt-1 text-2xl font-semibold">{value}</div>
+        <div className="tabular mt-1 text-[22px] font-extrabold tracking-tight">{value}</div>
       ) : (
         <>
-          <div className="mt-1 text-2xl font-semibold text-line">—</div>
+          <div className="mt-1 text-[22px] font-extrabold text-surface-2">—</div>
           <div className="mt-1 text-[11px] leading-tight text-muted">{unavailableReason ?? "Нет данных"}</div>
         </>
       )}
@@ -57,7 +78,7 @@ export function MetricTile({
 }
 
 export function Spinner() {
-  return <div className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-accent" />;
+  return <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-surface-2 border-t-pink" />;
 }
 
 export function Button({
@@ -71,11 +92,35 @@ export function Button({
   disabled?: boolean;
   variant?: "primary" | "ghost";
 }) {
-  const base = "w-full rounded-xl px-4 py-3 text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-40";
-  const v = variant === "primary" ? "kairo-gradient text-white" : "border border-line bg-surface-2 text-text";
+  const base = "w-full rounded-full px-5 py-3.5 text-[15px] font-bold transition active:scale-[0.98] disabled:opacity-40";
+  const v = variant === "primary" ? "bg-white text-black" : "bg-surface-2 text-text";
   return (
     <button className={`${base} ${v}`} onClick={onClick} disabled={disabled}>
       {children}
     </button>
+  );
+}
+
+/** Soft blurred pink/violet/blue blob, the app's "pulse" visual. Purely decorative. */
+export function Wave({ size = 280, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 300 300" width={size} height={size} className={className} aria-hidden>
+      <defs>
+        <filter id="kw-b1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16" /></filter>
+        <filter id="kw-b2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" /></filter>
+      </defs>
+      <circle cx="150" cy="150" r="138" fill="none" stroke="#ffffff" strokeOpacity="0.05" />
+      <circle cx="150" cy="150" r="118" fill="none" stroke="#ffffff" strokeOpacity="0.07" />
+      <g className="kairo-wave">
+        <path filter="url(#kw-b1)" fill="#3b82f6" opacity="0.85"
+          d="M150 52c44 0 70 22 84 58s6 78-26 100-76 30-106 12-46-52-40-88 44-82 88-82z" />
+        <path filter="url(#kw-b1)" fill="#8b5cf6" opacity="0.9"
+          d="M170 70c34 10 52 40 50 76s-30 64-66 70-70-14-80-46 8-70 40-90 34-20 56-10z" />
+        <path filter="url(#kw-b2)" fill="#ff5c8a" opacity="0.85"
+          d="M120 92c30-14 70-4 86 26s4 66-24 82-64 10-80-14-12-80 18-94z" />
+        <path filter="url(#kw-b2)" fill="#ffc2dc" opacity="0.55"
+          d="M138 118c20-8 44 0 50 18s-6 40-26 44-40-8-42-26 0-30 18-36z" />
+      </g>
+    </svg>
   );
 }

@@ -18,7 +18,7 @@ function Toggle({ label, hint, on, onChange, disabled }: {
         <span className="block text-[11px] text-muted">{hint}</span>
       </span>
       <span role="switch" aria-checked={on}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-surface-2 border border-line"}`}>
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "kairo-gradient" : "bg-surface-2"}`}>
         <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-6" : "left-1"}`} />
       </span>
     </button>
@@ -78,7 +78,7 @@ export function Reports({ tz }: { tz: string }) {
           <span className="text-sm text-muted">Время отправки</span>
           <input type="time" value={s.report_daily_time}
             onChange={(e) => /^\d\d:\d\d$/.test(e.target.value) && save({ report_daily_time: e.target.value })}
-            className="tabular rounded-lg border border-line bg-surface-2 px-2 py-1 text-sm text-text" />
+            className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-sm font-semibold text-text" />
         </label>
         <div className="mt-1">
           <Button variant="ghost" disabled={busy} onClick={test}>{busy ? "Отправляю…" : "Отправить тестовый отчёт"}</Button>
