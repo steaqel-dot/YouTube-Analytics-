@@ -57,8 +57,8 @@ export function LineChart({ points, fmtX, fmtY, yMax, refY, refLabel }: {
         <path d={d} fill="none" stroke={`url(#ls${gid})`} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         {a && (
           <>
-            <line x1={sx(a.x)} x2={sx(a.x)} y1={top} y2={H - bottom} stroke="#ffffff" strokeOpacity="0.35" />
-            <circle cx={sx(a.x)} cy={sy(a.y)} r="5" fill="#ffffff" stroke="#ff5c8a" strokeWidth="2" />
+            <line x1={sx(a.x)} x2={sx(a.x)} y1={top} y2={H - bottom} stroke="var(--color-text)" strokeOpacity="0.35" />
+            <circle cx={sx(a.x)} cy={sy(a.y)} r="5" fill="var(--color-bg)" stroke="#ff5c8a" strokeWidth="2" />
           </>
         )}
         <text x="0" y={H - 5} fontSize="10" fill="var(--color-muted)">{fmtX(x0)}</text>

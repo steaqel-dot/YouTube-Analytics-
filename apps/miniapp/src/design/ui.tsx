@@ -5,10 +5,18 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return <div className={`rounded-[20px] bg-surface p-4 ${className}`}>{children}</div>;
 }
 
-export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
+/** Section header like a music app shelf: bold title, optional chevron when the shelf opens a page. */
+export function SectionTitle({ children, hint, onMore }: { children: ReactNode; hint?: ReactNode; onMore?: () => void }) {
+  const title = (
+    <h2 className="flex items-center gap-0.5 text-[21px] font-extrabold tracking-tight">
+      {children}
+      {onMore && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
+        strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 text-muted"><path d="M9 6l6 6-6 6" /></svg>}
+    </h2>
+  );
   return (
-    <div className="mb-3 mt-7 flex items-baseline justify-between px-1">
-      <h2 className="text-[19px] font-extrabold tracking-tight">{children}</h2>
+    <div className="mb-3 mt-8 flex items-baseline justify-between px-1">
+      {onMore ? <button onClick={() => { haptic("tap"); onMore(); }} className="text-left active:opacity-70">{title}</button> : title}
       {hint && <span className="text-xs font-medium text-muted">{hint}</span>}
     </div>
   );
@@ -20,7 +28,7 @@ const toneClass: Record<Tone, string> = {
   good: "bg-good/15 text-good",
   warn: "bg-warn/15 text-warn",
   bad: "bg-bad/15 text-bad",
-  accent: "bg-pink/15 text-[#ffc2dc]",
+  accent: "bg-pink/15 text-pink-soft",
 };
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
@@ -32,18 +40,20 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 }
 
 /** Pill switcher (periods, tabs): active pill is white on black, like a music app. */
-export function Pills<T extends string | number>({ items, value, onChange, className = "" }: {
+export function Pills<T extends string | number>({ items, value, onChange, className = "", fill = false }: {
   items: ReadonlyArray<readonly [T, string]>;
   value: T;
   onChange: (v: T) => void;
   className?: string;
+  /** Stretch the pills to fill the row equally (for short fixed sets). */
+  fill?: boolean;
 }) {
   return (
     <div className={`no-scrollbar flex gap-2 overflow-x-auto ${className}`}>
       {items.map(([id, label]) => (
         <button key={String(id)} onClick={() => { haptic("tap"); onChange(id); }}
-          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-95 ${
-            value === id ? "bg-white text-black" : "bg-surface-2 text-text/80"}`}>
+          className={`${fill ? "min-w-0 flex-1 px-1" : "shrink-0 px-4"} rounded-full py-2 text-[13px] font-semibold transition active:scale-95 ${
+            value === id ? "bg-ink text-on-ink" : "bg-surface-2 text-text/80"}`}>
           {label}
         </button>
       ))}
@@ -93,7 +103,7 @@ export function Button({
   variant?: "primary" | "ghost";
 }) {
   const base = "w-full rounded-full px-5 py-3.5 text-[15px] font-bold transition active:scale-[0.98] disabled:opacity-40";
-  const v = variant === "primary" ? "bg-white text-black" : "bg-surface-2 text-text";
+  const v = variant === "primary" ? "bg-ink text-on-ink" : "bg-surface-2 text-text";
   return (
     <button className={`${base} ${v}`} onClick={onClick} disabled={disabled}>
       {children}

@@ -1,12 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0d0d10;
-  --color-surface: #17171c;
-  --color-surface-2: #222229;
-  --color-line: #2a2a32;
+  --color-bg: #000000;
+  --color-surface: #141414;
+  --color-surface-2: #242424;
+  --color-line: #2c2c2c;
   --color-text: #ffffff;
-  --color-muted: #8a8a94;
+  --color-muted: #8e8e93;
+  --color-ink: #ffffff;
+  --color-on-ink: #000000;
+  --color-pink-soft: #ffc2dc;
   --color-accent: #8b5cf6;
   --color-accent-2: #ff5c8a;
   --color-pink: #ff5c8a;
@@ -16,6 +19,33 @@
   --color-warn: #fbbf24;
   --color-bad: #ff6b8a;
   --font-sans: "Onest", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+:root {
+  --dock: rgba(0, 0, 0, 0.86);
+  --hair: rgba(255, 255, 255, 0.08);
+  --video-card: linear-gradient(180deg, #5b1f4f, #2a1446 55%, #17171c);
+  color-scheme: dark;
+}
+
+/* White theme (chosen in Ещё → Оформление, or following Telegram). */
+:root[data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-surface: #f2f2f5;
+  --color-surface-2: #e6e6eb;
+  --color-line: #dcdce2;
+  --color-text: #0b0b0f;
+  --color-muted: #6e6e76;
+  --color-ink: #0b0b0f;
+  --color-on-ink: #ffffff;
+  --color-pink-soft: #d61f6a;
+  --color-good: #15a34a;
+  --color-warn: #c77700;
+  --color-bad: #e1264f;
+  --dock: rgba(255, 255, 255, 0.86);
+  --hair: rgba(0, 0, 0, 0.08);
+  --video-card: linear-gradient(180deg, #ffd3e6, #ece2ff 55%, #f2f2f5);
+  color-scheme: light;
 }
 
 html,
@@ -54,9 +84,12 @@ body {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
-/* Bottom bar fades into the page instead of a hard border. */
+/* Bottom dock (mini player + tab bar): solid black glass with a hairline, like a music app. */
 .nav-fade {
-  background: linear-gradient(to top, #0d0d10 62%, rgba(13, 13, 16, 0));
+  background: var(--dock);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-top: 0.5px solid var(--hair);
 }
 
 /* Slow breathing of the hero wave; off for reduced motion. */
@@ -71,6 +104,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .kairo-wave { animation: none; }
 }
+
+@keyframes kairo-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes kairo-pop { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: none; } }
+.kairo-rise { animation: kairo-rise 0.55s cubic-bezier(.2,.8,.2,1) both; }
+.kairo-pop { animation: kairo-pop 0.45s cubic-bezier(.2,1.4,.4,1) both; }
+@media (prefers-reduced-motion: reduce) { .kairo-rise, .kairo-pop { animation: none; } }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
