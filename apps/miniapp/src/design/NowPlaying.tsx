@@ -33,7 +33,7 @@ export function NowPlaying({ enabled }: { enabled: boolean }) {
 
   return (
     <button onClick={() => { haptic("tap"); openVideo(top.video_id); }}
-      className="kairo-rise relative mx-2 mb-1 flex w-[calc(100%-1rem)] items-center gap-3 overflow-hidden rounded-[14px] bg-[#1c1c1e] p-2 pr-3 text-left active:scale-[0.99]">
+      className="kairo-rise relative mx-2 mb-1 flex w-[calc(100%-1rem)] items-center gap-3 overflow-hidden rounded-[14px] bg-surface p-2 pr-3 text-left active:scale-[0.99]">
       {top.thumb
         ? <img src={top.thumb} alt="" className="h-10 w-10 shrink-0 rounded-[8px] object-cover" />
         : <div className="kairo-gradient h-10 w-10 shrink-0 rounded-[8px]" />}
@@ -43,10 +43,10 @@ export function NowPlaying({ enabled }: { enabled: boolean }) {
           Лидер суток · {signed(top.views_24h)} за 24 ч · {compact(top.view_count)}
         </div>
       </div>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-on-ink">
         <Icon name="play" size={15} fill />
       </span>
-      <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-white/10">
+      <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-text/10">
         <span className="kairo-gradient block h-full rounded-full" style={{ width: `${Math.max(4, Math.round(share * 100))}%` }} />
       </span>
     </button>

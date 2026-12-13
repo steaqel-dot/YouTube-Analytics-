@@ -52,7 +52,7 @@ export function DayStory({ slides, onClose }: { slides: StorySlide[]; onClose: (
   const s = slides[i];
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col bg-bg"
+    <div className="fixed inset-0 z-50 flex flex-col bg-black text-white"
       style={{ paddingTop: "calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px) + 10px)" }}
       onPointerDown={() => { paused.current = true; }}
       onPointerUp={(e) => {

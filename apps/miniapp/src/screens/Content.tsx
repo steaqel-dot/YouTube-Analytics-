@@ -57,7 +57,7 @@ export function Content({ me, focus }: { me: MeResponse; focus?: { id: string; n
       <div className="mt-3 px-1 text-[28px] font-extrabold tracking-tight">Видео</div>
       {hero && hero.views_24h !== null && hero.views_24h > 0 && (
         <button onClick={() => toggle(hero.video_id)}
-          className="relative mt-3 block w-full overflow-hidden rounded-[24px] p-5 text-left"
+          className="relative mt-3 block w-full overflow-hidden rounded-[24px] p-5 text-left text-white"
           style={{ background: "linear-gradient(135deg,#ff5c8a,#8b5cf6 55%,#3b82f6)" }}>
           {hero.thumb && <img src={hero.thumb} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay" />}
           <div className="relative">

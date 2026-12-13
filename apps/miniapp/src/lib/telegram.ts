@@ -38,12 +38,6 @@ export function initTelegram(): void {
   if (!wa) return;
   wa.ready();
   wa.expand();
-  try {
-    wa.setHeaderColor("#0d0d10");
-    wa.setBackgroundColor("#0d0d10");
-  } catch {
-    /* older clients */
-  }
   const atLeast = (v: string) => { try { return wa.isVersionAtLeast?.(v) ?? false; } catch { return false; } };
   // Pull-down is ours (refresh), not Telegram's "minimize".
   if (atLeast("7.7")) try { wa.disableVerticalSwipes?.(); } catch { /* ignore */ }

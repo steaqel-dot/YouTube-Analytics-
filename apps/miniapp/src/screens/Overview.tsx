@@ -184,7 +184,7 @@ export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => 
                 <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px] transition active:scale-95"
                   style={{ background: COVERS[i % COVERS.length] }}>
                   {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
-                  <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold backdrop-blur">
+                  <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-white backdrop-blur">
                     #{i + 1}
                   </span>
                 </div>
@@ -302,7 +302,7 @@ function Hero({ live, subs, tz, trend, days, onPlay }: {
       </button>
       <div className="relative mt-1 flex items-center justify-center gap-2 text-xs font-bold">
         {live.views_last_hour !== null ? (
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full bg-text/10 px-3 py-1.5 backdrop-blur">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pink opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-pink" />
@@ -311,7 +311,7 @@ function Hero({ live, subs, tz, trend, days, onPlay }: {
           </span>
         ) : null}
         {live.views_last_24h !== null && (
-          <span className="rounded-full bg-white/10 px-3 py-1.5 backdrop-blur">{signed(live.views_last_24h)} за 24 ч</span>
+          <span className="rounded-full bg-text/10 px-3 py-1.5 backdrop-blur">{signed(live.views_last_24h)} за 24 ч</span>
         )}
         {trend !== null && (
           <span className={`rounded-full px-3 py-1.5 backdrop-blur ${trend >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>
@@ -320,7 +320,7 @@ function Hero({ live, subs, tz, trend, days, onPlay }: {
         )}
       </div>
       <button onClick={onPlay}
-        className="relative mx-auto mt-4 flex items-center gap-3 rounded-full bg-white py-2 pl-2 pr-5 text-black transition active:scale-95">
+        className="relative mx-auto mt-4 flex items-center gap-3 rounded-full bg-ink py-2 pl-2 pr-5 text-on-ink transition active:scale-95">
         <span className="kairo-gradient flex h-9 w-9 items-center justify-center rounded-full text-white">
           <Icon name="play" size={16} fill />
         </span>
@@ -388,7 +388,7 @@ function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promise<void>
   return (
     <div ref={root} className="relative">
       <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center" style={{ height: pull, opacity: k }}>
-        <div className={`mt-3 h-8 w-8 rounded-full border-[3px] border-white/15 border-t-pink border-r-violet ${busy ? "animate-spin" : ""}`}
+        <div className={`mt-3 h-8 w-8 rounded-full border-[3px] border-text/15 border-t-pink border-r-violet ${busy ? "animate-spin" : ""}`}
           style={{ transform: `scale(${0.5 + k * 0.5}) rotate(${pull * 4}deg)` }} />
       </div>
       <div style={{ transform: `translateY(${pull}px)`, transition: start.current === null ? "transform .35s cubic-bezier(.2,.8,.2,1)" : "none" }}>

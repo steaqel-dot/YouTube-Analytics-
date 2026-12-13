@@ -28,7 +28,7 @@ const toneClass: Record<Tone, string> = {
   good: "bg-good/15 text-good",
   warn: "bg-warn/15 text-warn",
   bad: "bg-bad/15 text-bad",
-  accent: "bg-pink/15 text-[#ffc2dc]",
+  accent: "bg-pink/15 text-pink-soft",
 };
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
@@ -53,7 +53,7 @@ export function Pills<T extends string | number>({ items, value, onChange, class
       {items.map(([id, label]) => (
         <button key={String(id)} onClick={() => { haptic("tap"); onChange(id); }}
           className={`${fill ? "min-w-0 flex-1 px-1" : "shrink-0 px-4"} rounded-full py-2 text-[13px] font-semibold transition active:scale-95 ${
-            value === id ? "bg-white text-black" : "bg-surface-2 text-text/80"}`}>
+            value === id ? "bg-ink text-on-ink" : "bg-surface-2 text-text/80"}`}>
           {label}
         </button>
       ))}
@@ -103,7 +103,7 @@ export function Button({
   variant?: "primary" | "ghost";
 }) {
   const base = "w-full rounded-full px-5 py-3.5 text-[15px] font-bold transition active:scale-[0.98] disabled:opacity-40";
-  const v = variant === "primary" ? "bg-white text-black" : "bg-surface-2 text-text";
+  const v = variant === "primary" ? "bg-ink text-on-ink" : "bg-surface-2 text-text";
   return (
     <button className={`${base} ${v}`} onClick={onClick} disabled={disabled}>
       {children}

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ApiError, apiGet, apiPost, type HealthResponse, type MeResponse, type SyncStatus } from "../lib/api";
 import { dateTime, num, shortDate } from "../lib/format";
 import { haptic } from "../lib/telegram";
-import { Badge, Button, Card, SectionTitle } from "../design/ui";
+import { Badge, Button, Card, Pills, SectionTitle } from "../design/ui";
+import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
 import { Reports } from "./Reports";
 
 const SCOPE_MONETARY = "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
@@ -55,6 +56,9 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
   const active = yt.status === "active";
   return (
     <div>
+      <SectionTitle>Оформление</SectionTitle>
+      <ThemePicker />
+
       <SectionTitle>Доступ</SectionTitle>
       <Card>
         <Row label="Владелец">
@@ -153,5 +157,14 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
         <Row label="Версия">0.5.0 · Фаза 5</Row>
       </Card>
     </div>
+  );
+}
+
+const THEMES = [["system", "Как в Telegram"], ["dark", "Тёмная"], ["light", "Светлая"]] as const;
+
+function ThemePicker() {
+  const [pref, setPref] = useState<ThemePref>(getThemePref);
+  return (
+    <Pills fill items={THEMES} value={pref} onChange={(v) => { setPref(v); setThemePref(v); }} />
   );
 }

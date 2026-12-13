@@ -7,7 +7,7 @@ import { ForecastChart } from "../design/ForecastChart";
 const toneMeta = {
   positive: { icon: "▲", label: "Рост", cls: "text-good" },
   negative: { icon: "▼", label: "Спад", cls: "text-bad" },
-  neutral: { icon: "●", label: "Факт", cls: "text-[#ffc2dc]" },
+  neutral: { icon: "●", label: "Факт", cls: "text-pink-soft" },
 } as const;
 
 const statusMeta = {
@@ -120,7 +120,7 @@ export function Analyst({ me }: { me: MeResponse }) {
 
       {run && (
         <>
-          <button className="mt-2 w-full px-1 text-left text-sm text-[#ffc2dc]" onClick={() => setShowRules((v) => !v)}>
+          <button className="mt-2 w-full px-1 text-left text-sm text-pink-soft" onClick={() => setShowRules((v) => !v)}>
             Проверки: {run.rules.length} · с выводом {counts!.fired} · мало данных {counts!.insufficient} {showRules ? "▲" : "▼"}
           </button>
           {showRules && (
