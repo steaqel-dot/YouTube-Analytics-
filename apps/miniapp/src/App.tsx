@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, apiGet, type MeResponse } from "./lib/api";
 import { haptic, webApp } from "./lib/telegram";
 import { NowPlaying } from "./design/NowPlaying";
@@ -10,12 +10,13 @@ import { Settings } from "./screens/Settings";
 import { Analyst } from "./screens/Analyst";
 import { Hub, SECTION_TITLE, type Section } from "./screens/Hub";
 import { Reports } from "./screens/Reports";
+import { VideoPage } from "./screens/VideoPage";
 import { Landing } from "./screens/Landing";
 import { Icon } from "./design/icons";
 
 // Bottom bar: Главная, Разделы (cards for videos, audience, analyst, reports) and Профиль.
 // Sections open from the Разделы cards and are not repeated in the bar.
-type Tab = "overview" | "hub" | "settings" | Section;
+type Tab = "overview" | "hub" | "settings" | "video" | Section;
 const TABS: { id: "overview" | "hub" | "settings"; label: string }[] = [
   { id: "overview", label: "Главная" },
   { id: "hub", label: "Разделы" },
@@ -24,18 +25,21 @@ const TABS: { id: "overview" | "hub" | "settings"; label: string }[] = [
 const SECTIONS: Section[] = ["content", "audience", "analyst", "reports"];
 const isSection = (t: Tab): t is Section => (SECTIONS as string[]).includes(t);
 
-function useHashTab(): [Tab, (t: Tab) => void] {
-  const read = (): Tab => {
-    const h = window.location.hash.replace(/^#\/?/, "") as Tab;
-    return TABS.some((t) => t.id === h) || isSection(h) ? h : "overview";
+/** Hash route: #/overview, #/hub, #/content… or #/video/<id> for a video's own page. */
+function useHashTab(): [Tab, (t: Tab) => void, string | null] {
+  const read = (): [Tab, string | null] => {
+    const h = window.location.hash.replace(/^#\/?/, "");
+    const m = h.match(/^video\/(.+)$/);
+    if (m) return ["video", decodeURIComponent(m[1])];
+    return [TABS.some((t) => t.id === h) || isSection(h as Tab) ? (h as Tab) : "overview", null];
   };
-  const [tab, setTab] = useState<Tab>(read);
+  const [route, setRoute] = useState(read);
   useEffect(() => {
-    const on = () => setTab(read());
+    const on = () => setRoute(read());
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  return [tab, (t) => (window.location.hash = `/${t}`)];
+  return [route[0], (t) => (window.location.hash = `/${t}`), route[1]];
 }
 
 type AuthState =
@@ -46,15 +50,16 @@ type AuthState =
 export function App() {
   const inTelegram = webApp() !== null;
   const [auth, setAuth] = useState<AuthState>({ kind: "loading" });
-  const [tab, setTab] = useHashTab();
-  const [focusVideo, setFocusVideo] = useState<{ id: string; n: number } | null>(null);
+  const [tab, setTab, videoId] = useHashTab();
+  // Where the video page came from, so "back" returns there (history) or to the video list.
+  const cameInApp = useRef(false);
 
-  // Mini player / shelves ask to open a video: switch to "Видео" and expand it there.
+  // Mini player / video list ask to open a video: it gets its own page.
   useEffect(() => {
     const on = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      setFocusVideo((f) => ({ id, n: (f?.n ?? 0) + 1 }));
-      window.location.hash = "/content";
+      cameInApp.current = true;
+      window.location.hash = `/video/${encodeURIComponent(id)}`;
     };
     window.addEventListener("kairo:open-video", on);
     return () => window.removeEventListener("kairo:open-video", on);
@@ -78,12 +83,21 @@ export function App() {
   useEffect(() => {
     const bb = webApp()?.BackButton;
     if (!bb) return;
-    if (!isSection(tab)) { bb.hide(); return; }
-    const back = () => { haptic("tap"); setTab("hub"); };
+    if (!isSection(tab) && tab !== "video") { bb.hide(); return; }
+    const back = () => { haptic("tap"); goBack(); };
     bb.show();
     bb.onClick(back);
     return () => bb.offClick(back);
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // New page starts at the top.
+  useEffect(() => { document.querySelector("main")?.scrollTo(0, 0); }, [tab, videoId]);
+
+  function goBack() {
+    if (tab === "video") {
+      if (cameInApp.current) { cameInApp.current = false; window.history.back(); } else setTab("content");
+    } else setTab("hub");
+  }
 
   // Returning from Safari after Google sign-in: refresh state silently.
   useEffect(() => {
@@ -106,14 +120,14 @@ export function App() {
   if (auth.kind === "error") return <AuthError error={auth.error} onRetry={load} />;
 
   const me = auth.me;
-  const activeTab = isSection(tab) ? "hub" : tab;
+  const activeTab = isSection(tab) || tab === "video" ? "hub" : tab;
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center justify-between px-5 pb-1"
         style={{ paddingTop: "calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px) + 16px)" }}>
-        {isSection(tab) ? (
-          <button onClick={() => { haptic("tap"); setTab("hub"); }} className="-ml-1 flex items-center gap-0.5 text-[16px] font-semibold active:opacity-60">
-            <Icon name="back" size={22} /> Разделы
+        {isSection(tab) || tab === "video" ? (
+          <button onClick={() => { haptic("tap"); goBack(); }} className="-ml-1 flex items-center gap-0.5 text-[16px] font-semibold active:opacity-60">
+            <Icon name="back" size={22} /> {tab === "video" ? "Назад" : "Разделы"}
           </button>
         ) : <Logo small />}
         {!me.channel && (
@@ -122,7 +136,8 @@ export function App() {
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-40">
         {tab === "overview" && <Overview me={me} onRefresh={() => load(true)} />}
-        {tab === "content" && <Content me={me} focus={focusVideo} />}
+        {tab === "content" && <Content me={me} />}
+        {tab === "video" && videoId && <VideoPage key={videoId} me={me} videoId={videoId} />}
         {tab === "hub" && <Hub me={me} open={setTab} />}
         {tab === "audience" && <Audience me={me} />}
         {tab === "reports" && (
@@ -135,7 +150,7 @@ export function App() {
         {tab === "settings" && <Settings me={me} onChanged={() => void load(true)} />}
       </main>
       <div className="nav-fade safe-bottom fixed inset-x-0 bottom-0 pt-2">
-      <NowPlaying enabled={!!me.channel} />
+      {tab !== "video" && <NowPlaying enabled={!!me.channel} />}
       <nav className="grid grid-cols-3 pt-1">
         {TABS.map((t) => (
           <button
