@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
 import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
-import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner, Wave } from "../design/ui";
+import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner } from "../design/ui";
+import { PulseWave, type PulseWaveHandle } from "../design/PulseWave";
+import { CountUp } from "../design/CountUp";
 import { DailyBars } from "../design/DailyBars";
 
 export function ConnectCard({ me }: { me: MeResponse }) {
@@ -121,7 +123,7 @@ export function Overview({ me }: { me: MeResponse }) {
 
   return (
     <div>
-      <div className="mt-3 px-1">
+      <div className="kairo-rise mt-3 px-1">
         <div className="text-[28px] font-extrabold leading-tight tracking-tight">
           {me.user.first_name ? `Привет, ${me.user.first_name}` : "Мой канал"}
         </div>
@@ -133,53 +135,26 @@ export function Overview({ me }: { me: MeResponse }) {
       {me.channel && !data && !err && <div className="mt-10 flex justify-center"><Spinner /></div>}
       {err && <Card className="mt-5"><p className="text-sm text-bad">{err}</p></Card>}
 
-      {live && (
+      {live && <Hero live={live} subs={snap?.hidden_subscriber_count ? null : snap?.subscriber_count ?? null} tz={tz} />}
+
+      {data?.top && data.top.length > 0 && (
         <>
-          <div className="relative mx-auto mt-2 flex h-[300px] w-[300px] items-center justify-center">
-            <Wave size={300} className="absolute inset-0" />
-            <div className="relative text-center">
-              <div className="text-[11px] font-bold tracking-[0.2em] text-white/75">ПУЛЬС КАНАЛА</div>
-              <div className="tabular mt-1 text-[44px] font-extrabold leading-none tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
-                {compact(live.views)}
-              </div>
-              <div className="mt-1 text-xs font-semibold text-white/80">просмотров всех видео</div>
-              {live.views_last_24h !== null && (
-                <div className="mt-3 inline-flex rounded-full bg-black/35 px-3 py-1 text-xs font-bold backdrop-blur">
-                  {signed(live.views_last_24h)} за 24 ч
+          <SectionTitle hint={`${days} дн`}>Залетевшие видео</SectionTitle>
+          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+            {data.top.map((v, i) => (
+              <div key={v.video_id} className="kairo-rise w-[148px] shrink-0" style={{ animationDelay: `${i * 70}ms` }}>
+                <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px] transition active:scale-95"
+                  style={{ background: COVERS[i % COVERS.length] }}>
+                  {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
+                  <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold backdrop-blur">
+                    #{i + 1}
+                  </span>
                 </div>
-              )}
-            </div>
-          </div>
-          <div className="mt-1 text-center text-[11px] text-muted">обновлено {dateTime(live.captured_at, tz)}</div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-[20px] bg-surface p-4">
-              <div className="text-xs font-medium text-muted">Всего просмотров</div>
-              <div className="tabular mt-1 text-[22px] font-extrabold tracking-tight">{num(live.views)}</div>
-            </div>
-            <div className="rounded-[20px] bg-surface p-4">
-              <div className="text-xs font-medium text-muted">За последний час</div>
-              <div className="tabular mt-1 text-[22px] font-extrabold tracking-tight">
-                {live.views_last_hour !== null ? signed(live.views_last_hour) : <span className="text-surface-2">—</span>}
+                <div className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</div>
+                <div className="tabular mt-0.5 text-xs font-medium text-muted">{compact(v.views)} просмотров</div>
               </div>
-            </div>
+            ))}
           </div>
-          {(live.views_last_hour === null || live.views_last_24h === null) && (
-            <p className="mt-2 px-1 text-[11px] text-muted">
-              Прирост появится, когда накопится история снимков (каждые 10 минут для свежих видео).
-            </p>
-          )}
-          <div className="mt-3 grid grid-cols-3 gap-3">
-            <MetricTile
-              label="Подписчики"
-              value={snap?.hidden_subscriber_count ? null : num(snap?.subscriber_count)}
-              unavailableReason="Скрыты в настройках канала"
-            />
-            <MetricTile label="Лайки" value={num(live.likes)} />
-            <MetricTile label="Комменты" value={num(live.comments)} />
-          </div>
-          <p className="mt-2 px-1 text-[11px] text-muted">
-            Публичные счётчики YouTube Data API. Подписчиков YouTube отдаёт округлёнными.
-          </p>
         </>
       )}
 
@@ -216,27 +191,6 @@ export function Overview({ me }: { me: MeResponse }) {
             </>
           )}
 
-          {data.top && data.top.length > 0 && (
-            <>
-              <SectionTitle hint={`${days} дн`}>Залетевшие видео</SectionTitle>
-              <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-                {data.top.map((v, i) => (
-                  <div key={v.video_id} className="w-[148px] shrink-0">
-                    <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px]"
-                      style={{ background: COVERS[i % COVERS.length] }}>
-                      {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
-                      <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold backdrop-blur">
-                        #{i + 1}
-                      </span>
-                    </div>
-                    <div className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</div>
-                    <div className="tabular mt-0.5 text-xs font-medium text-muted">{compact(v.views)} просмотров</div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
           <SectionTitle>Охват</SectionTitle>
           <div className="grid grid-cols-2 gap-3">
             <MetricTile label="Показы значков" unavailableReason="Нет в Analytics API; проверим Reporting API на следующем этапе" />
@@ -262,6 +216,73 @@ function AnalyticsGrid({ cur, prev, revenueReason }: { cur: PeriodTotals; prev: 
         reason="Нет просмотров за период" />
       <Kpi label="Доход, $" value={revenueReason ? null : cur.revenue === null ? null : cur.revenue.toFixed(2)}
         cur={cur.revenue} prev={prev.revenue} reason={revenueReason} />
+    </div>
+  );
+}
+
+type Mode = "views" | "subs" | "likes" | "comments";
+const MODES: ReadonlyArray<readonly [Mode, string]> = [["views", "Просмотры"], ["subs", "Подписчики"], ["likes", "Лайки"], ["comments", "Комменты"]];
+
+
+function Hero({ live, subs, tz }: { live: NonNullable<OverviewResponse["live"]>; subs: string | null; tz: string }) {
+  const [mode, setMode] = useState<Mode>("views");
+  const wave = useRef<PulseWaveHandle>(null);
+  const value: Record<Mode, number | null> = {
+    views: live.views, subs: subs === null ? null : Number(subs), likes: live.likes, comments: live.comments,
+  };
+  const caption: Record<Mode, string> = {
+    views: "просмотров всех видео", subs: subs === null ? "скрыты в настройках канала" : "подписчиков, округлённо",
+    likes: "лайков на всех видео", comments: "комментариев",
+  };
+  // How busy the channel is right now: last hour vs the average hour of the last day.
+  const perHour = live.views_last_24h ? live.views_last_24h / 24 : null;
+  const energy = live.views_last_hour !== null && perHour ? Math.min(1, 0.25 + 0.4 * (live.views_last_hour / perHour)) : 0.45;
+  const cycle = () => {
+    haptic("tap");
+    wave.current?.burst();
+    setMode((m) => MODES[(MODES.findIndex(([id]) => id === m) + 1) % MODES.length][0]);
+  };
+  const v = value[mode];
+
+  return (
+    <div className="relative -mx-4 px-4">
+      <div className="pointer-events-none absolute inset-x-0 -top-24 h-[460px]"
+        style={{ background: "radial-gradient(60% 55% at 50% 45%, rgba(139,92,246,0.28), rgba(255,92,138,0.12) 45%, rgba(13,13,16,0) 75%)" }} />
+      <button onClick={cycle} aria-label="Сменить показатель"
+        className="relative mx-auto mt-1 flex h-[320px] w-[320px] items-center justify-center transition active:scale-[0.97]">
+        <div className="absolute inset-0"><PulseWave ref={wave} size={320} energy={energy} /></div>
+        <div key={mode} className="kairo-pop relative text-center">
+          <div className="text-[11px] font-bold tracking-[0.2em] text-white/80">ПУЛЬС КАНАЛА</div>
+          <div className="tabular mt-1 text-[46px] font-extrabold leading-none tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,0.4)]">
+            {v === null ? "—" : <CountUp value={v} fmt={compact} />}
+          </div>
+          <div className="mt-1.5 text-xs font-semibold text-white/85">{caption[mode]}</div>
+        </div>
+      </button>
+      <div className="relative -mt-3 flex items-center justify-center gap-2 text-xs font-bold">
+        {live.views_last_hour !== null ? (
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pink opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-pink" />
+            </span>
+            {signed(live.views_last_hour)} за час
+          </span>
+        ) : null}
+        {live.views_last_24h !== null && (
+          <span className="rounded-full bg-white/10 px-3 py-1.5 backdrop-blur">{signed(live.views_last_24h)} за 24 ч</span>
+        )}
+      </div>
+      <Pills fill className="relative mt-4" items={MODES} value={mode}
+        onChange={(m) => { wave.current?.burst(); setMode(m); }} />
+      <div className="relative mt-2 text-center text-[11px] text-muted">
+        Нажмите на волну · обновлено {dateTime(live.captured_at, tz)}
+      </div>
+      {(live.views_last_hour === null || live.views_last_24h === null) && (
+        <p className="relative mt-2 px-1 text-center text-[11px] text-muted">
+          Прирост появится, когда накопится история снимков (каждые 10 минут для свежих видео).
+        </p>
+      )}
     </div>
   );
 }

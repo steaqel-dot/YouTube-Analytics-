@@ -32,17 +32,19 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 }
 
 /** Pill switcher (periods, tabs): active pill is white on black, like a music app. */
-export function Pills<T extends string | number>({ items, value, onChange, className = "" }: {
+export function Pills<T extends string | number>({ items, value, onChange, className = "", fill = false }: {
   items: ReadonlyArray<readonly [T, string]>;
   value: T;
   onChange: (v: T) => void;
   className?: string;
+  /** Stretch the pills to fill the row equally (for short fixed sets). */
+  fill?: boolean;
 }) {
   return (
     <div className={`no-scrollbar flex gap-2 overflow-x-auto ${className}`}>
       {items.map(([id, label]) => (
         <button key={String(id)} onClick={() => { haptic("tap"); onChange(id); }}
-          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-95 ${
+          className={`${fill ? "min-w-0 flex-1 px-1" : "shrink-0 px-4"} rounded-full py-2 text-[13px] font-semibold transition active:scale-95 ${
             value === id ? "bg-white text-black" : "bg-surface-2 text-text/80"}`}>
           {label}
         </button>
