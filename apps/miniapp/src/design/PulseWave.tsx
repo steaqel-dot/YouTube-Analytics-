@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { createWaveGL } from "./waveGL";
 
 export interface PulseWaveHandle { burst(): void }
@@ -44,8 +44,6 @@ export function PulseWave({ size = 320, energy = 0.5, mood = 0, ref }: {
   const moodRef = useRef(mood);
   moodRef.current = Math.max(-1, Math.min(1, mood));
   useImperativeHandle(ref, () => ({ burst: () => { kick.current = 1; } }), []);
-  // A canvas that got a WebGL context cannot switch to 2D, so a failed GL setup remounts a fresh one.
-  const [noGL, setNoGL] = useState(false);
 
   useEffect(() => {
     const c = canvas.current;
@@ -53,20 +51,16 @@ export function PulseWave({ size = 320, energy = 0.5, mood = 0, ref }: {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     // Preferred path: GPU shader ("Моя волна"-style soft sun). The edge is soft anyway, so 1.5x is plenty.
-    const glDraw = noGL ? null : createWaveGL(c, Math.round(size * Math.min(1.25, window.devicePixelRatio || 1)));
-    if (!noGL && !glDraw) { setNoGL(true); return; }
+    const glDraw = createWaveGL(c, Math.round(size * Math.min(1.5, window.devicePixelRatio || 1)));
     if (glDraw) {
-      let raf = 0, t = 0, last = performance.now(), m = moodRef.current, visible = true, beat = 1.5;
+      let raf = 0, t = 0, last = performance.now(), m = moodRef.current, visible = true;
       const frame = (now: number) => {
         raf = 0;
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
         kick.current *= Math.pow(0.03, dt);
-        // Soft automatic "beat": a gentle swell every ~2–3 s, livelier when the channel is busy.
-        beat -= dt;
-        if (beat <= 0) { kick.current = Math.max(kick.current, 0.1 + energyRef.current * 0.1); beat = 3.2 - energyRef.current * 0.8; }
         m += (moodRef.current - m) * Math.min(1, dt * 2);
-        t += dt * (0.85 + energyRef.current * 0.6 + kick.current * 1.2);
+        t += dt * (0.7 + energyRef.current * 0.8 + kick.current * 2.5);
         glDraw({ t: t + 10, kick: kick.current, mood: m, energy: energyRef.current });
         if (!still && visible && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
       };
@@ -214,7 +208,7 @@ export function PulseWave({ size = 320, energy = 0.5, mood = 0, ref }: {
       document.removeEventListener("visibilitychange", onVis);
       io?.disconnect();
     };
-  }, [size, noGL]);
+  }, [size]);
 
-  return <canvas key={noGL ? "2d" : "gl"} ref={canvas} style={{ width: size, height: size }} aria-hidden />;
+  return <canvas ref={canvas} style={{ width: size, height: size }} aria-hidden />;
 }

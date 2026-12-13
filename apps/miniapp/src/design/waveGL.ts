@@ -1,19 +1,13 @@
-// GPU renderer for the hero wave: a glossy "liquid marble" surface in hot pink, baby blue and
-// pearl white. Three layers of domain-warped noise drive each other (slow large flow -> medium
-// flow -> surface relief), so colour masses stretch, curl and flow into one another instead of
-// spreading from the centre. The relief is lit from the side for depth and pearly highlights.
-// The surface edge is shaped by the same flow, so it slowly changes too. One quad, one shader.
+// GPU renderer for the hero wave: a soft "sun" of flowing colour (yellow core, orange/pink/magenta
+// body, violet and cyan petals) whose edge is shaped by animated noise in polar coordinates, so it
+// breathes, grows lobes and throws soft rays. One full-screen quad, one fragment shader.
 
 export interface WaveState { t: number; kick: number; mood: number; energy: number }
 
 const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
-const fragSrc = (deriv: boolean) => `${deriv ? "#extension GL_OES_standard_derivatives : enable\n" : ""}
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
+const FRAG = `
 precision mediump float;
-#endif
 uniform vec2 res;
 uniform float t;
 uniform float kick;
@@ -44,48 +38,41 @@ float snoise(vec2 v){
   return 130.0 * dot(m, g);
 }
 
-float fbm(vec2 p){
-  float s = 0.0, a = 0.5;
-  mat2 R = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 3; i++) { s += a * snoise(p); p = R * p * 1.9; a *= 0.45; }
-  return s;
-}
-
 void main(){
-  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
-  vec2 p = uv * 0.75;
-  float tt = mod(t, 1000.0);
+  vec2 uv = 1.18 * (gl_FragCoord.xy - 0.5 * res) / (0.5 * min(res.x, res.y));
+  float r = length(uv);
+  vec2 dir = uv / max(r, 1e-4);
 
-  // Layer 1: slow, large-scale flow.
-  vec2 q = vec2(fbm(p + vec2(0.0, tt * 0.07)), fbm(p + vec2(5.2, 1.3) - vec2(tt * 0.05, 0.0)));
-  // Layer 2: medium flow, carried by layer 1 (this is what makes colours curl and stretch).
-  vec2 r = vec2(fbm(p + 1.3 * q + vec2(1.7, 9.2) + tt * 0.09), fbm(p + 1.3 * q + vec2(8.3, 2.8) - tt * 0.07));
-  // Layer 3: surface relief.
-  vec2 hp = p + 1.1 * r + tt * 0.03;
-  float h = fbm(hp);
+  // Smooth body warp + large lobes + finer rays (sampled on the unit circle, so seamless around).
+  float w1 = snoise(uv * 1.1 + vec2(t * 0.11, -t * 0.09));
+  float w2 = snoise(uv * 2.2 - vec2(t * 0.16, t * 0.13) + w1 * 0.6);
+  float lobes = snoise(dir * 1.2 + vec2(t * 0.10, t * 0.07)) + 0.45 * snoise(dir * 2.1 - vec2(t * 0.14, 0.0));
+  float rays = snoise(dir * 5.0 + vec2(0.0, t * 0.18)) * 0.7 + snoise(dir * 9.0 - vec2(t * 0.2, 0.0)) * 0.3;
+  float outer = smoothstep(0.25, 0.95, r);
+  float rr = r * (1.0 - 0.10 * kick) - 0.09 * w1 - 0.03 * w2 - 0.12 * lobes * outer - 0.012 * rays * outer;
 
-  vec3 pink = vec3(1.0, 0.16, 0.55);
-  vec3 blue = vec3(0.45, 0.80, 1.0);
-  vec3 pearl = vec3(1.0, 0.97, 1.0);
+  // Palette from the core outwards. mood > 0 warmer, mood < 0 cooler.
+  float warm = clamp(mood, 0.0, 1.0), cold = clamp(-mood, 0.0, 1.0);
+  vec3 cCore = mix(vec3(1.0, 0.90, 0.16), vec3(0.85, 0.93, 1.0), cold);
+  vec3 cOrange = mix(vec3(1.0, 0.62, 0.12), vec3(0.62, 0.55, 1.0), cold);
+  vec3 cPink = mix(vec3(1.0, 0.24, 0.72), vec3(1.0, 0.18, 0.45), warm * 0.5);
+  vec3 cViolet = mix(vec3(0.58, 0.36, 1.0), vec3(0.32, 0.42, 1.0), cold);
+  vec3 cCyan = mix(vec3(0.20, 0.95, 0.95), vec3(0.25, 0.6, 1.0), cold);
 
-  // Colour masses come from the flow field. Mood tilts the balance: rising = pinker, falling = bluer.
-  float wp = smoothstep(-0.25, 0.35, r.x + 0.4 * q.y + 0.18 * mood);
-  vec3 col = mix(blue, pink, wp);
-  col = mix(col, pearl, smoothstep(0.05, 0.45, h + 0.3 * q.x));
+  vec3 col = cCore;
+  col = mix(col, cOrange, smoothstep(0.26, 0.50, rr + 0.04 * w2));
+  col = mix(col, cPink, smoothstep(0.42, 0.64, rr));
+  col = mix(col, cViolet, smoothstep(0.60, 0.82, rr) * 0.7);
+  // Cyan petals drifting through the outer band.
+  float petals = smoothstep(0.05, 0.8, snoise(uv * 0.95 + vec2(-t * 0.1, t * 0.08) + 3.7));
+  col = mix(col, cCyan, petals * smoothstep(0.46, 0.74, rr));
+  // Gentle highlight streaks inside the core.
+  col += 0.08 * snoise(uv * 3.0 + vec2(t * 0.2, 0.0)) * (1.0 - outer);
 
-  // Depth: light the relief from the side; folds catch light, valleys go deeper.
-${deriv
-  ? "  vec2 g = vec2(dFdx(h), dFdy(h)) * (res.y / 0.75) * 0.02;"
-  : "  float e = 0.02; vec2 g = vec2(fbm(hp + vec2(e, 0.0)) - h, fbm(hp + vec2(0.0, e)) - h);"}
-  vec3 n = normalize(vec3(-g / 0.02 * 0.35, 1.0));
-  float lit = dot(n, normalize(vec3(-0.4, 0.6, 0.7)));
-  col *= 0.8 + 0.25 * lit;
-  col += pow(max(lit, 0.0), 40.0) * (0.25 + 0.2 * kick);
-
-  // Organic edge driven by the same flow (not a circle, not a halo).
-  float body = 0.47 + 0.12 * q.x + 0.08 * r.y + 0.02 * kick - length(uv * vec2(1.0, 1.1));
-  float a = smoothstep(0.0, 0.06, body);
-  gl_FragColor = vec4(col * a, a);
+  float alpha = 1.0 - smoothstep(0.56, 1.02, rr);
+  alpha = alpha * alpha * (3.0 - 2.0 * alpha);
+  alpha *= 1.0 - smoothstep(0.85, 1.2, r);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0) * alpha, alpha);
 }`;
 
 function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
@@ -93,7 +80,7 @@ function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLSha
   if (!sh) return null;
   gl.shaderSource(sh, src);
   gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { console.warn("wave shader:", gl.getShaderInfoLog(sh)); gl.deleteShader(sh); return null; }
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
   return sh;
 }
 
@@ -102,9 +89,7 @@ export function createWaveGL(canvas: HTMLCanvasElement, pixels: number): ((s: Wa
   const gl = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false })
     ?? (canvas.getContext("experimental-webgl") as WebGLRenderingContext | null);
   if (!gl) return null;
-  const deriv = !!gl.getExtension("OES_standard_derivatives");
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, fragSrc(deriv)) ?? (deriv ? compile(gl, gl.FRAGMENT_SHADER, fragSrc(false)) : null);
+  const vs = compile(gl, gl.VERTEX_SHADER, VERT), fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
   if (!vs || !fs) return null;
   const prog = gl.createProgram();
   if (!prog) return null;

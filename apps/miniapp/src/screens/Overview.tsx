@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
 import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
+import { openVideo } from "../design/NowPlaying";
 import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner } from "../design/ui";
 import { PulseWave, type PulseWaveHandle } from "../design/PulseWave";
 import { CountUp } from "../design/CountUp";
@@ -175,10 +176,11 @@ export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => 
 
       {data?.top && data.top.length > 0 && (
         <>
-          <SectionTitle hint={`${days} дн`}>Залетевшие видео</SectionTitle>
+          <SectionTitle onMore={() => { window.location.hash = "/content"; }}>Залетевшие видео</SectionTitle>
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
             {data.top.map((v, i) => (
-              <div key={v.video_id} className="kairo-rise w-[148px] shrink-0" style={{ animationDelay: `${i * 70}ms` }}>
+              <button key={v.video_id} onClick={() => openVideo(v.video_id)}
+                className="kairo-rise w-[148px] shrink-0 text-left" style={{ animationDelay: `${i * 70}ms` }}>
                 <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px] transition active:scale-95"
                   style={{ background: COVERS[i % COVERS.length] }}>
                   {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
@@ -188,7 +190,7 @@ export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => 
                 </div>
                 <div className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</div>
                 <div className="tabular mt-0.5 text-xs font-medium text-muted">{compact(v.views)} просмотров</div>
-              </div>
+              </button>
             ))}
           </div>
         </>

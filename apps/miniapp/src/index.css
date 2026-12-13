@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0d0d10;
-  --color-surface: #17171c;
-  --color-surface-2: #222229;
-  --color-line: #2a2a32;
+  --color-bg: #000000;
+  --color-surface: #141414;
+  --color-surface-2: #242424;
+  --color-line: #2c2c2c;
   --color-text: #ffffff;
-  --color-muted: #8a8a94;
+  --color-muted: #8e8e93;
   --color-accent: #8b5cf6;
   --color-accent-2: #ff5c8a;
   --color-pink: #ff5c8a;
@@ -54,9 +54,12 @@ body {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
-/* Bottom bar fades into the page instead of a hard border. */
+/* Bottom dock (mini player + tab bar): solid black glass with a hairline, like a music app. */
 .nav-fade {
-  background: linear-gradient(to top, #0d0d10 62%, rgba(13, 13, 16, 0));
+  background: rgba(0, 0, 0, 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
 }
 
 /* Slow breathing of the hero wave; off for reduced motion. */

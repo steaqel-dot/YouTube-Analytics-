@@ -5,10 +5,18 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return <div className={`rounded-[20px] bg-surface p-4 ${className}`}>{children}</div>;
 }
 
-export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
+/** Section header like a music app shelf: bold title, optional chevron when the shelf opens a page. */
+export function SectionTitle({ children, hint, onMore }: { children: ReactNode; hint?: ReactNode; onMore?: () => void }) {
+  const title = (
+    <h2 className="flex items-center gap-0.5 text-[21px] font-extrabold tracking-tight">
+      {children}
+      {onMore && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
+        strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 text-muted"><path d="M9 6l6 6-6 6" /></svg>}
+    </h2>
+  );
   return (
-    <div className="mb-3 mt-7 flex items-baseline justify-between px-1">
-      <h2 className="text-[19px] font-extrabold tracking-tight">{children}</h2>
+    <div className="mb-3 mt-8 flex items-baseline justify-between px-1">
+      {onMore ? <button onClick={() => { haptic("tap"); onMore(); }} className="text-left active:opacity-70">{title}</button> : title}
       {hint && <span className="text-xs font-medium text-muted">{hint}</span>}
     </div>
   );
