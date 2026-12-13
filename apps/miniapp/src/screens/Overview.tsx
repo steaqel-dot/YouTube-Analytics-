@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
 import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
-import { openVideo } from "../design/NowPlaying";
 import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner } from "../design/ui";
 import { PulseWave, type PulseWaveHandle } from "../design/PulseWave";
 import { CountUp } from "../design/CountUp";
@@ -59,10 +58,6 @@ export function ConnectCard({ me }: { me: MeResponse }) {
 }
 
 const PERIODS = [7, 28, 90] as const;
-const COVERS = [
-  "linear-gradient(135deg,#ff5c8a,#8b5cf6)", "linear-gradient(135deg,#3b82f6,#8b5cf6)",
-  "linear-gradient(135deg,#ff8fb1,#ffb36b)", "linear-gradient(135deg,#8b5cf6,#22d3ee)", "linear-gradient(160deg,#ff5c8a,#3b82f6)",
-];
 
 function Delta({ cur, prev }: { cur: number | null | undefined; prev: number | null | undefined }) {
   const p = pctChange(cur, prev);
@@ -173,30 +168,6 @@ export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => 
 
       {live && <Hero live={live} subs={snap?.hidden_subscriber_count ? null : snap?.subscriber_count ?? null} tz={tz}
         trend={trend} days={days} onPlay={openStory} />}
-
-      {connected && <SectionCards top={data?.top ?? []} subs={snap?.hidden_subscriber_count ? null : snap?.subscriber_count ?? null} />}
-
-      {data?.top && data.top.length > 0 && (
-        <>
-          <SectionTitle onMore={() => { window.location.hash = "/content"; }}>Залетевшие видео</SectionTitle>
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-            {data.top.map((v, i) => (
-              <button key={v.video_id} onClick={() => openVideo(v.video_id)}
-                className="kairo-rise w-[148px] shrink-0 text-left" style={{ animationDelay: `${i * 70}ms` }}>
-                <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px] transition active:scale-95"
-                  style={{ background: COVERS[i % COVERS.length] }}>
-                  {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
-                  <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-white backdrop-blur">
-                    #{i + 1}
-                  </span>
-                </div>
-                <div className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</div>
-                <div className="tabular mt-0.5 text-xs font-medium text-muted">{compact(v.views)} просмотров</div>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
 
       {data && (
         <>
@@ -397,79 +368,5 @@ function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promise<void>
         {children}
       </div>
     </div>
-  );
-}
-
-/* ---------- Section cards: big music-app style tiles that open the other tabs ---------- */
-
-type TopVideo = NonNullable<OverviewResponse["top"]>[number];
-
-function SectionCards({ top, subs }: { top: TopVideo[]; subs: number | string | null }) {
-  const go = (tab: string) => { haptic("tap"); window.location.hash = `/${tab}`; };
-  const lead = top[0];
-  const cards = [
-    {
-      tab: "content", title: "Видео", sub: lead?.views ? `Лидер — ${compact(lead.views)} просмотров` : "Все публикации",
-      bg: "linear-gradient(140deg,#ff5c8a 0%,#c13cff 100%)", art: <Collage thumbs={top.slice(0, 3).map((v) => v.thumb)} />,
-    },
-    {
-      tab: "audience", title: "Аудитория", sub: subs !== null ? `${compact(Number(subs))} подписчиков` : "Кто смотрит",
-      bg: "linear-gradient(140deg,#3b82f6 0%,#22d3ee 100%)", art: <Bars />,
-    },
-    {
-      tab: "analyst", title: "Аналитик", sub: "Выводы и прогнозы",
-      bg: "linear-gradient(140deg,#8b5cf6 0%,#3b82f6 100%)", art: <BigIcon name="analyst" />,
-    },
-    {
-      tab: "settings", title: "Отчёты", sub: "Сводки в Telegram",
-      bg: "linear-gradient(140deg,#ffb36b 0%,#ff5c8a 100%)", art: <BigIcon name="overview" />,
-    },
-  ] as const;
-  return (
-    <div className="mt-6 grid grid-cols-2 gap-3">
-      {cards.map((c, i) => (
-        <button key={c.tab} onClick={() => go(c.tab)} style={{ background: c.bg, animationDelay: `${i * 60}ms` }}
-          className="kairo-rise relative h-[124px] overflow-hidden rounded-[22px] p-3.5 text-left text-white transition active:scale-[0.97]">
-          {c.art}
-          <div className="relative text-[19px] font-extrabold leading-tight tracking-tight">{c.title}</div>
-          <div className="tabular relative mt-0.5 max-w-[80%] text-[12px] font-semibold leading-snug text-white/85">{c.sub}</div>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Three fanned thumbnails in the corner of the Видео card. */
-function Collage({ thumbs }: { thumbs: Array<string | null> }) {
-  const t = thumbs.length ? thumbs : [null, null, null];
-  return (
-    <div className="pointer-events-none absolute -bottom-3 -right-2 h-[78px] w-[110px]">
-      {t.map((src, i) => (
-        <div key={i} className="absolute bottom-0 h-[58px] w-[58px] overflow-hidden rounded-[12px] bg-white/25 shadow-lg ring-2 ring-white/40"
-          style={{ right: i * 24, transform: `rotate(${(i - 1) * -9}deg) translateY(${i === 1 ? -8 : 0}px)`, zIndex: 3 - i }}>
-          {src && <img src={src} alt="" className="h-full w-full object-cover" />}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Little equaliser-style bars for the Аудитория card. */
-function Bars() {
-  const h = [38, 62, 46, 80, 54, 70];
-  return (
-    <div className="pointer-events-none absolute bottom-3 right-3 flex items-end gap-1.5">
-      {h.map((v, i) => (
-        <span key={i} className="kairo-eq w-[7px] rounded-full bg-white/70" style={{ height: v * 0.7, animationDelay: `${i * 0.15}s` }} />
-      ))}
-    </div>
-  );
-}
-
-function BigIcon({ name }: { name: "analyst" | "overview" }) {
-  return (
-    <span className="pointer-events-none absolute -bottom-4 -right-3 text-white/30">
-      <Icon name={name} size={96} fill={name === "analyst"} />
-    </span>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, apiGet, apiPost, type ReportSettings, type ReportsResponse } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { haptic } from "../lib/telegram";
-import { Badge, Button, Card, SectionTitle } from "../design/ui";
+import { Badge, Button, Card } from "../design/ui";
 
 const KIND: Record<string, string> = { daily: "Ежедневный", weekly: "Недельный", monthly: "30 дней", custom: "Тестовый" };
 const DOW = ["", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
@@ -66,7 +66,6 @@ export function Reports({ tz }: { tz: string }) {
   const s = data.settings;
   return (
     <>
-      <SectionTitle hint="в чат с ботом">Отчёты в Telegram</SectionTitle>
       <Card>
         <Toggle label="Ежедневный" hint={`каждый день в ${s.report_daily_time} (${s.timezone})`}
           on={s.report_daily_enabled} onChange={(v) => save({ report_daily_enabled: v })} />
