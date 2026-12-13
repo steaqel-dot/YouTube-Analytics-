@@ -58,10 +58,10 @@ export function ForecastChart({ actual, forecast, fmtX, fmtY }: {
         onPointerDown={(e) => pick(e.clientX)} onPointerMove={(e) => e.buttons && pick(e.clientX)}
         onPointerLeave={() => setActive(null)}>
         <line x1="0" x2={W} y1={H - bottom} y2={H - bottom} stroke="var(--color-line)" />
-        {band && <path d={band} fill="#8b5cf6" fillOpacity="0.14" />}
+        {band && <path d={band} fill="#ff5c8a" fillOpacity="0.14" />}
         {actual.length > 1 && <path d={path(actual)} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
         {actual.length === 1 && <circle cx={sx(actual[0].x)} cy={sy(actual[0].y)} r="4" fill="#8b5cf6" />}
-        {fcLine.length > 1 && <path d={path(fcLine)} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />}
+        {fcLine.length > 1 && <path d={path(fcLine)} fill="none" stroke="#ff5c8a" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />}
         {a && (
           <>
             <line x1={sx(a.x)} x2={sx(a.x)} y1={top} y2={H - bottom} stroke="var(--color-muted)" />
@@ -73,8 +73,8 @@ export function ForecastChart({ actual, forecast, fmtX, fmtY }: {
       </svg>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
         <span className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="0" x2="18" y1="3" y2="3" stroke="#8b5cf6" strokeWidth="2" /></svg>Факт</span>
-        <span className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="0" x2="18" y1="3" y2="3" stroke="#8b5cf6" strokeWidth="2" strokeDasharray="5 4" /></svg>Прогноз</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-4 rounded-sm bg-accent/15" />Диапазон 95%</span>
+        <span className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="0" x2="18" y1="3" y2="3" stroke="#ff5c8a" strokeWidth="2" strokeDasharray="5 4" /></svg>Прогноз</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-4 rounded-sm bg-pink/15" />Диапазон 95%</span>
       </div>
     </div>
   );

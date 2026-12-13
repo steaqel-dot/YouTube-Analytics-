@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { num, shortDate } from "../lib/format";
 
 interface Point {
@@ -11,6 +11,7 @@ interface Point {
 export function DailyBars({ points, unit }: { points: Point[]; unit: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
+  const gid = useId().replace(/:/g, "");
   const W = 340, H = 150, top = 18, bottom = 22;
   const max = Math.max(1, ...points.map((p) => p.value ?? 0));
   const slot = W / Math.max(points.length, 1);
@@ -48,6 +49,11 @@ export function DailyBars({ points, unit }: { points: Point[]; unit: string }) {
         onPointerMove={(e) => e.buttons && pick(e.clientX)}
         onPointerLeave={() => setActive(null)}
       >
+        <defs>
+          <linearGradient id={`db${gid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ff5c8a" /><stop offset="0.55" stopColor="#8b5cf6" /><stop offset="1" stopColor="#3b82f6" />
+          </linearGradient>
+        </defs>
         <line x1="0" x2={W} y1={y(max)} y2={y(max)} stroke="var(--color-line)" strokeDasharray="2 3" />
         <text x={W} y={y(max) - 4} textAnchor="end" fontSize="10" fill="var(--color-muted)">{num(max)}</text>
         <line x1="0" x2={W} y1={H - bottom} y2={H - bottom} stroke="var(--color-line)" />
@@ -59,7 +65,7 @@ export function DailyBars({ points, unit }: { points: Point[]; unit: string }) {
           const x = i * slot + gap / 2;
           const d = `M${x},${H - bottom} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + barW - r} Q${x + barW},${yy} ${x + barW},${yy + r} V${H - bottom} Z`;
           return (
-            <path key={p.date} d={d} fill="#8b5cf6" opacity={active === null || active === i ? (p.final ? 1 : 0.55) : 0.35} />
+            <path key={p.date} d={d} fill={`url(#db${gid})`} opacity={active === null || active === i ? (p.final ? 1 : 0.55) : 0.35} />
           );
         })}
         {a && <line x1={active! * slot + slot / 2} x2={active! * slot + slot / 2} y1={top} y2={H - bottom}

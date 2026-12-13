@@ -7,7 +7,7 @@ import { ForecastChart } from "../design/ForecastChart";
 const toneMeta = {
   positive: { icon: "▲", label: "Рост", cls: "text-good" },
   negative: { icon: "▼", label: "Спад", cls: "text-bad" },
-  neutral: { icon: "●", label: "Факт", cls: "text-violet-300" },
+  neutral: { icon: "●", label: "Факт", cls: "text-[#ffc2dc]" },
 } as const;
 
 const statusMeta = {
@@ -89,7 +89,7 @@ export function Analyst({ me }: { me: MeResponse }) {
   return (
     <div className="pb-4">
       <div className="mt-2 px-1">
-        <h1 className="text-2xl font-bold">Аналитик</h1>
+        <h1 className="mt-1 text-[28px] font-extrabold tracking-tight">Аналитик</h1>
         <p className="mt-1 text-xs leading-snug text-muted">
           Правила и статистика по вашим реальным данным, без платного ИИ. Каждый вывод показывает, на чём он основан.
           {run && <> Обновлено {dateTime(run.generated_at, tz)}.</>}
@@ -120,7 +120,7 @@ export function Analyst({ me }: { me: MeResponse }) {
 
       {run && (
         <>
-          <button className="mt-2 w-full px-1 text-left text-sm text-violet-300" onClick={() => setShowRules((v) => !v)}>
+          <button className="mt-2 w-full px-1 text-left text-sm text-[#ffc2dc]" onClick={() => setShowRules((v) => !v)}>
             Проверки: {run.rules.length} · с выводом {counts!.fired} · мало данных {counts!.insufficient} {showRules ? "▲" : "▼"}
           </button>
           {showRules && (

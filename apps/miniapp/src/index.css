@@ -1,18 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0a0a0f;
-  --color-surface: #13131b;
-  --color-surface-2: #1b1b26;
-  --color-line: #262634;
-  --color-text: #f2f2f7;
-  --color-muted: #8e8ea0;
+  --color-bg: #0d0d10;
+  --color-surface: #17171c;
+  --color-surface-2: #222229;
+  --color-line: #2a2a32;
+  --color-text: #ffffff;
+  --color-muted: #8a8a94;
   --color-accent: #8b5cf6;
-  --color-accent-2: #22d3ee;
-  --color-good: #34d399;
+  --color-accent-2: #ff5c8a;
+  --color-pink: #ff5c8a;
+  --color-violet: #8b5cf6;
+  --color-blue: #3b82f6;
+  --color-good: #4ade80;
   --color-warn: #fbbf24;
-  --color-bad: #f87171;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --color-bad: #ff6b8a;
+  --font-sans: "Onest", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
 }
 
 html,
@@ -35,12 +38,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Brand gradient: pink → violet → blue. */
 .kairo-gradient {
-  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-2));
+  background: linear-gradient(135deg, #ff5c8a, #8b5cf6 55%, #3b82f6);
 }
 
 .kairo-gradient-text {
-  background: linear-gradient(135deg, #c4b5fd, #67e8f9);
+  background: linear-gradient(90deg, #ff8fb1, #b49cff 50%, #7fb0ff);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -49,3 +53,24 @@ body {
 .safe-bottom {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
+
+/* Bottom bar fades into the page instead of a hard border. */
+.nav-fade {
+  background: linear-gradient(to top, #0d0d10 62%, rgba(13, 13, 16, 0));
+}
+
+/* Slow breathing of the hero wave; off for reduced motion. */
+@keyframes kairo-breathe {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.05) rotate(4deg); }
+}
+.kairo-wave {
+  animation: kairo-breathe 9s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kairo-wave { animation: none; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

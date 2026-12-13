@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiGet, type AudienceResponse, type MeResponse } from "../lib/api";
 import { shortDate } from "../lib/format";
-import { haptic } from "../lib/telegram";
-import { Card, SectionTitle, Spinner } from "../design/ui";
+import { Card, Pills, SectionTitle, Spinner } from "../design/ui";
 import { ShareBars } from "../design/ShareBars";
 
 const PERIODS = [["28", "28 дн"], ["90", "90 дн"], ["all", "Всё время"]] as const;
@@ -78,16 +77,9 @@ export function Audience({ me }: { me: MeResponse }) {
 
   return (
     <div>
-      <div className="mt-2 flex items-center justify-between px-1">
-        <div className="text-xl font-bold">Аудитория</div>
-        <div className="flex rounded-lg border border-line bg-surface p-0.5">
-          {PERIODS.map(([id, label]) => (
-            <button key={id} onClick={() => { haptic("tap"); setPeriod(id); }}
-              className={`rounded-md px-2.5 py-1 text-xs ${period === id ? "bg-surface-2 text-text" : "text-muted"}`}>{label}</button>
-          ))}
-        </div>
-      </div>
-      <p className="mt-1 px-1 text-[11px] text-muted">
+      <div className="mt-3 px-1 text-[28px] font-extrabold tracking-tight">Аудитория</div>
+      <Pills className="mt-3" items={PERIODS} value={period} onChange={setPeriod} />
+      <p className="mt-2 px-1 text-[11px] text-muted">
         Источник: YouTube Analytics API, обновляется раз в сутки. Данные приходят с задержкой 1–3 дня.
       </p>
       {err && <Card className="mt-4"><p className="text-sm text-bad">{err}</p></Card>}

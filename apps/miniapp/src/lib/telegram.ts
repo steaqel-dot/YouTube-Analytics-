@@ -36,8 +36,8 @@ export function initTelegram(): void {
   wa.ready();
   wa.expand();
   try {
-    wa.setHeaderColor("#0a0a0f");
-    wa.setBackgroundColor("#0a0a0f");
+    wa.setHeaderColor("#0d0d10");
+    wa.setBackgroundColor("#0d0d10");
   } catch {
     /* older clients */
   }

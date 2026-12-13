@@ -19,12 +19,12 @@ export function ShareBars({ rows, total, unit, limit = 8 }: {
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate">{r.label}</span>
               <span className="tabular shrink-0 text-muted">
-                <span className="font-semibold text-text">{pct.toFixed(pct < 10 ? 1 : 0).replace(".", ",")}%</span>
+                <span className="font-bold text-text">{pct.toFixed(pct < 10 ? 1 : 0).replace(".", ",")}%</span>
                 {unit && <> · {num(Math.round(r.value))}</>}
               </span>
             </div>
-            <div className="mt-1 h-1.5 rounded-full bg-surface-2">
-              <div className="h-1.5 rounded-full" style={{ width: `${Math.max(pct, 1)}%`, background: "#8b5cf6" }} />
+            <div className="mt-1.5 h-2 rounded-full bg-surface-2">
+              <div className="h-2 rounded-full" style={{ width: `${Math.max(pct, 1)}%`, background: "linear-gradient(90deg,#ff5c8a,#8b5cf6 60%,#3b82f6)" }} />
             </div>
           </div>
         );
