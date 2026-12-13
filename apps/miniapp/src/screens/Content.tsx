@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiGet, type MeResponse, type VideoRow } from "../lib/api";
 import { compact, dateTime, duration, num, signed } from "../lib/format";
-import { Badge, Card, Pills, SectionTitle, Spinner } from "../design/ui";
+import { Badge, Card, Pills, Spinner } from "../design/ui";
 import { VideoDetail } from "./VideoDetail";
 import { haptic } from "../lib/telegram";
-import { Icon } from "../design/icons";
 
 const TYPE: Record<string, string> = { short: "Shorts", video: "Видео", live: "Эфир", premiere: "Премьера" };
 
@@ -47,32 +46,13 @@ export function Content({ me, focus }: { me: MeResponse; focus?: { id: string; n
   if (!rows) return <div className="mt-10 flex justify-center"><Spinner /></div>;
 
   const live = rows.filter((v) => !v.removed_at);
-  // "Video of the week": most views in the last 24 h among what we already have; display only.
-  const hero = live.reduce<VideoRow | null>((b, v) => ((v.views_24h ?? -1) > (b?.views_24h ?? -1) ? v : b), null);
   const toggle = (id: string) => { haptic("tap"); setOpen(open === id ? null : id); };
   const sorted = sort === "new" ? live
     : [...live].sort((a, b) => sort === "views" ? (b.view_count ?? -1) - (a.view_count ?? -1) : (b.views_24h ?? -1) - (a.views_24h ?? -1));
   return (
     <div>
       <div className="mt-3 px-1 text-[28px] font-extrabold tracking-tight">Видео</div>
-      {hero && hero.views_24h !== null && hero.views_24h > 0 && (
-        <button onClick={() => toggle(hero.video_id)}
-          className="relative mt-3 block w-full overflow-hidden rounded-[24px] p-5 text-left text-white"
-          style={{ background: "linear-gradient(135deg,#ff5c8a,#8b5cf6 55%,#3b82f6)" }}>
-          {hero.thumb && <img src={hero.thumb} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay" />}
-          <div className="relative">
-            <div className="text-[11px] font-bold tracking-[0.2em] text-white/80">ЛИДЕР СУТОК</div>
-            <div className="mt-2 line-clamp-2 pr-14 text-[20px] font-extrabold leading-tight">{hero.title}</div>
-            <div className="tabular mt-3 text-sm font-semibold text-white/90">
-              {signed(hero.views_24h)} за 24 ч · {num(hero.view_count)} всего
-            </div>
-          </div>
-          <span className="absolute bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-white text-black">
-            <Icon name="play" size={20} fill />
-          </span>
-        </button>
-      )}
-      <SectionTitle hint={`${live.length} шт.`}>Все публикации</SectionTitle>
+      <div className="mb-3 mt-1 px-1 text-sm text-muted">{live.length} публикаций</div>
       {live.length === 0 && <Card><p className="text-sm text-muted">Видео пока не найдено.</p></Card>}
       <Pills items={SORTS} value={sort} onChange={setSort} className="mb-2" />
       <div>

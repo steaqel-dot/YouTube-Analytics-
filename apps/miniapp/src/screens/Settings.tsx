@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiGet, apiPost, type HealthResponse, type MeResponse, type SyncStatus } from "../lib/api";
 import { dateTime, num, shortDate } from "../lib/format";
-import { haptic } from "../lib/telegram";
+import { haptic, webApp } from "../lib/telegram";
 import { Badge, Button, Card, Pills, SectionTitle } from "../design/ui";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
-import { Reports } from "./Reports";
 
 const SCOPE_MONETARY = "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
 
@@ -56,6 +55,7 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
   const active = yt.status === "active";
   return (
     <div>
+      <ProfileHead name={me.user.first_name} username={me.user.username} />
       <SectionTitle>Оформление</SectionTitle>
       <ThemePicker />
 
@@ -139,7 +139,6 @@ export function Settings({ me, onChanged }: { me: MeResponse; onChanged: () => v
         </>
       )}
 
-      {yt.status !== "not_connected" && <Reports tz={me.settings.timezone} />}
 
       <SectionTitle>Система</SectionTitle>
       <Card>
@@ -166,5 +165,24 @@ function ThemePicker() {
   const [pref, setPref] = useState<ThemePref>(getThemePref);
   return (
     <Pills fill items={THEMES} value={pref} onChange={(v) => { setPref(v); setThemePref(v); }} />
+  );
+}
+
+function ProfileHead({ name, username }: { name: string | null; username: string | null }) {
+  const photo = webApp()?.initDataUnsafe.user?.photo_url;
+  return (
+    <div className="mt-4 flex items-center gap-4 px-1">
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full">
+        {photo
+          ? <img src={photo} alt="" className="h-full w-full object-cover" />
+          : <div className="kairo-gradient flex h-full w-full items-center justify-center text-2xl font-extrabold text-white">
+              {(name ?? "?").slice(0, 1).toUpperCase()}
+            </div>}
+      </div>
+      <div className="min-w-0">
+        <div className="truncate text-[24px] font-extrabold leading-tight tracking-tight">{name ?? "Профиль"}</div>
+        <div className="truncate text-sm text-muted">{username ? `@${username} · владелец канала` : "Владелец канала"}</div>
+      </div>
+    </div>
   );
 }

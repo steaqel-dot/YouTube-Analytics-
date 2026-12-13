@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
 import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
-import { openVideo } from "../design/NowPlaying";
 import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner } from "../design/ui";
 import { PulseWave, type PulseWaveHandle } from "../design/PulseWave";
 import { CountUp } from "../design/CountUp";
@@ -59,10 +58,6 @@ export function ConnectCard({ me }: { me: MeResponse }) {
 }
 
 const PERIODS = [7, 28, 90] as const;
-const COVERS = [
-  "linear-gradient(135deg,#ff5c8a,#8b5cf6)", "linear-gradient(135deg,#3b82f6,#8b5cf6)",
-  "linear-gradient(135deg,#ff8fb1,#ffb36b)", "linear-gradient(135deg,#8b5cf6,#22d3ee)", "linear-gradient(160deg,#ff5c8a,#3b82f6)",
-];
 
 function Delta({ cur, prev }: { cur: number | null | undefined; prev: number | null | undefined }) {
   const p = pctChange(cur, prev);
@@ -173,28 +168,6 @@ export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => 
 
       {live && <Hero live={live} subs={snap?.hidden_subscriber_count ? null : snap?.subscriber_count ?? null} tz={tz}
         trend={trend} days={days} onPlay={openStory} />}
-
-      {data?.top && data.top.length > 0 && (
-        <>
-          <SectionTitle onMore={() => { window.location.hash = "/content"; }}>Залетевшие видео</SectionTitle>
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-            {data.top.map((v, i) => (
-              <button key={v.video_id} onClick={() => openVideo(v.video_id)}
-                className="kairo-rise w-[148px] shrink-0 text-left" style={{ animationDelay: `${i * 70}ms` }}>
-                <div className="relative h-[148px] w-[148px] overflow-hidden rounded-[18px] transition active:scale-95"
-                  style={{ background: COVERS[i % COVERS.length] }}>
-                  {v.thumb && <img src={v.thumb} alt="" className="h-full w-full object-cover" />}
-                  <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-white backdrop-blur">
-                    #{i + 1}
-                  </span>
-                </div>
-                <div className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</div>
-                <div className="tabular mt-0.5 text-xs font-medium text-muted">{compact(v.views)} просмотров</div>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
 
       {data && (
         <>
