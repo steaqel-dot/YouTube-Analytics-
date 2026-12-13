@@ -1,13 +1,19 @@
-// GPU renderer for the hero wave: a soft, smooth body of flowing colour (white core, pink, blue
-// with drifting pink/blue islands) whose edge is shaped by slow noise in polar coordinates and whose colour bands
-// curl along a domain-warped flow field. One full-screen quad, one fragment shader.
+// GPU renderer for the hero wave: a glossy "liquid marble" surface in hot pink, baby blue and
+// pearl white. Three layers of domain-warped noise drive each other (slow large flow -> medium
+// flow -> surface relief), so colour masses stretch, curl and flow into one another instead of
+// spreading from the centre. The relief is lit from the side for depth and pearly highlights.
+// The surface edge is shaped by the same flow, so it slowly changes too. One quad, one shader.
 
 export interface WaveState { t: number; kick: number; mood: number; energy: number }
 
 const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 
-const FRAG = `
+const fragSrc = (deriv: boolean) => `${deriv ? "#extension GL_OES_standard_derivatives : enable\n" : ""}
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec2 res;
 uniform float t;
 uniform float kick;
@@ -38,67 +44,47 @@ float snoise(vec2 v){
   return 130.0 * dot(m, g);
 }
 
-// One colour mass: a soft-edged shape around centre c whose outline is low-frequency noise on the
-// unit circle (seamless). Returns coverage 0..1; soft controls how feathered the edge is.
-float mass(vec2 uv, vec2 c, float R, float amp, float seed, float soft){
-  vec2 v = uv - c;
-  float r = length(v);
-  vec2 d = v / max(r, 1e-4);
-  float n = 0.65 * snoise(d * 0.9 + vec2(t * 0.22 + seed, seed * 1.7))
-          + 0.35 * snoise(d * 1.9 + vec2(seed * 2.3, -t * 0.28));
-  float k = r / (R * (1.0 + amp * n));
-  return 1.0 - smoothstep(1.0 - soft, 1.0 + soft, k);
+float fbm(vec2 p){
+  float s = 0.0, a = 0.5;
+  mat2 R = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 3; i++) { s += a * snoise(p); p = R * p * 1.9; a *= 0.45; }
+  return s;
 }
 
 void main(){
-  vec2 uv = 1.1 * (gl_FragCoord.xy - 0.5 * res) / (0.5 * min(res.x, res.y));
-  float r = length(uv);
-  vec2 dir = uv / max(r, 1e-4);
-  float cold = clamp(-mood, 0.0, 1.0), warm = clamp(mood, 0.0, 1.0);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
+  vec2 p = uv * 0.75;
+  float tt = mod(t, 1000.0);
 
-  vec3 cPink = vec3(1.0, 0.17, 0.56);
-  vec3 cHot = vec3(1.0, 0.36, 0.72);
-  vec3 cBlue = vec3(0.52, 0.84, 1.0);
-  vec3 cIce = vec3(0.80, 0.93, 1.0);
-  vec3 cWhite = vec3(1.0, 0.98, 1.0);
-  float sw = 1.0 + 0.08 * kick;
+  // Layer 1: slow, large-scale flow.
+  vec2 q = vec2(fbm(p + vec2(0.0, tt * 0.07)), fbm(p + vec2(5.2, 1.3) - vec2(tt * 0.05, 0.0)));
+  // Layer 2: medium flow, carried by layer 1 (this is what makes colours curl and stretch).
+  vec2 r = vec2(fbm(p + 1.3 * q + vec2(1.7, 9.2) + tt * 0.09), fbm(p + 1.3 * q + vec2(8.3, 2.8) - tt * 0.07));
+  // Layer 3: surface relief.
+  vec2 hp = p + 1.1 * r + tt * 0.03;
+  float h = fbm(hp);
 
-  vec3 col = vec3(0.0);
-  float a = 0.0;
+  vec3 pink = vec3(1.0, 0.16, 0.55);
+  vec3 blue = vec3(0.45, 0.80, 1.0);
+  vec3 pearl = vec3(1.0, 0.97, 1.0);
 
-  // 1) Outer halo with soft radial rays (feathered, like motion blur outwards).
-  float rays = 0.55 * snoise(dir * 6.5 + vec2(0.0, t * 0.12)) + 0.45 * snoise(dir * 13.0 - vec2(t * 0.15, 0.0));
-  float halo = mass(uv, vec2(0.0), 0.80 * sw, 0.12 + 0.06 * rays, 11.0, 0.55);
-  float hueH = 0.5 + 0.5 * snoise(dir * 1.2 + vec2(t * 0.1, 3.0));
-  vec3 haloCol = mix(cBlue, cPink, smoothstep(0.25, 0.75, hueH));
-  float ha = halo * 0.8;
-  col = mix(col, haloCol, ha); a = a + ha * (1.0 - a);
+  // Colour masses come from the flow field. Mood tilts the balance: rising = pinker, falling = bluer.
+  float wp = smoothstep(-0.25, 0.35, r.x + 0.4 * q.y + 0.18 * mood);
+  vec3 col = mix(blue, pink, wp);
+  col = mix(col, pearl, smoothstep(0.05, 0.45, h + 0.3 * q.x));
 
-  // 2) Large masses orbiting the centre and sliding over each other.
-  float o1 = t * 0.23, o2 = -t * 0.19 + 2.2, o3 = t * 0.31 + 4.1;
-  float mB = mass(uv, 0.24 * vec2(cos(o1), sin(o1)), (0.56 + 0.06 * cold) * sw, 0.22, 1.0, 0.34);
-  col = mix(col, cBlue, mB * 0.95); a = a + mB * 0.95 * (1.0 - a);
-  float mP = mass(uv, 0.26 * vec2(cos(o2), sin(o2)), (0.54 + 0.06 * warm) * sw, 0.24, 5.0, 0.32);
-  col = mix(col, cPink, mP * 0.95); a = a + mP * 0.95 * (1.0 - a);
-  float mI = mass(uv, 0.36 * vec2(cos(o3), sin(o3 * 1.2)), 0.30 * sw, 0.3, 9.0, 0.4);
-  col = mix(col, mix(cIce, cHot, 0.5 + 0.5 * sin(t * 0.4)), mI * 0.8); a = a + mI * 0.8 * (1.0 - a);
+  // Depth: light the relief from the side; folds catch light, valleys go deeper.
+${deriv
+  ? "  vec2 g = vec2(dFdx(h), dFdy(h)) * (res.y / 0.75) * 0.02;"
+  : "  float e = 0.02; vec2 g = vec2(fbm(hp + vec2(e, 0.0)) - h, fbm(hp + vec2(0.0, e)) - h);"}
+  vec3 n = normalize(vec3(-g / 0.02 * 0.35, 1.0));
+  float lit = dot(n, normalize(vec3(-0.4, 0.6, 0.7)));
+  col *= 0.8 + 0.25 * lit;
+  col += pow(max(lit, 0.0), 40.0) * (0.25 + 0.2 * kick);
 
-  // 3) Bright core: the most solid layer, slightly off-centre, irregular but smooth.
-  vec2 cc = 0.07 * vec2(cos(t * 0.37), sin(t * 0.29));
-  float core = mass(uv, cc, 0.42 * sw, 0.2, 17.0, 0.2);
-  vec3 coreCol = mix(cWhite, vec3(1.0, 0.86, 0.94), 0.5 + 0.5 * snoise(uv * 1.4 + vec2(t * 0.2, 0.0)));
-  // Thin light folds inside the core.
-  float fold = 1.0 - smoothstep(0.0, 0.09, abs(snoise(uv * 1.6 + vec2(t * 0.14, -t * 0.1))));
-  coreCol = mix(coreCol, vec3(1.0), fold * 0.35);
-  col = mix(col, coreCol, core); a = a + core * (1.0 - a);
-
-  // 4) Occasional light flash drifting through the core.
-  float fl = smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(t * 0.33) * cos(t * 0.21));
-  vec2 fc = 0.12 * vec2(cos(t * 0.5 + 1.0), sin(t * 0.43));
-  float flash = mass(uv, fc, 0.16, 0.35, 23.0, 0.35) * fl;
-  col = mix(col, vec3(1.0), flash * 0.85);
-
-  a *= 1.0 - smoothstep(0.7, 1.15, r);
+  // Organic edge driven by the same flow (not a circle, not a halo).
+  float body = 0.47 + 0.12 * q.x + 0.08 * r.y + 0.02 * kick - length(uv * vec2(1.0, 1.1));
+  float a = smoothstep(0.0, 0.06, body);
   gl_FragColor = vec4(col * a, a);
 }`;
 
@@ -116,7 +102,9 @@ export function createWaveGL(canvas: HTMLCanvasElement, pixels: number): ((s: Wa
   const gl = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false })
     ?? (canvas.getContext("experimental-webgl") as WebGLRenderingContext | null);
   if (!gl) return null;
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT), fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+  const deriv = !!gl.getExtension("OES_standard_derivatives");
+  const vs = compile(gl, gl.VERTEX_SHADER, VERT);
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fragSrc(deriv)) ?? (deriv ? compile(gl, gl.FRAGMENT_SHADER, fragSrc(false)) : null);
   if (!vs || !fs) return null;
   const prog = gl.createProgram();
   if (!prog) return null;
