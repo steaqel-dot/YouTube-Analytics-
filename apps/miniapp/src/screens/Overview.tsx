@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse, type PeriodTotals } from "../lib/api";
-import { compact, dateTime, duration, num, pctChange, shortDate, signed } from "../lib/format";
+import { ApiError, apiGet, apiPost, type MeResponse, type OverviewResponse } from "../lib/api";
+import { compact, dateTime, num, pctChange, signed } from "../lib/format";
 import { haptic, openExternal } from "../lib/telegram";
-import { Badge, Button, Card, MetricTile, Pills, SectionTitle, Spinner } from "../design/ui";
+import { Badge, Button, Card, Pills, Spinner } from "../design/ui";
 import { PulseWave, type PulseWaveHandle } from "../design/PulseWave";
 import { CountUp } from "../design/CountUp";
 import { DayStory, type StorySlide } from "../design/DayStory";
 import { Icon } from "../design/icons";
 import type { AnalystResponse } from "../lib/api";
-import { DailyBars } from "../design/DailyBars";
 
 export function ConnectCard({ me }: { me: MeResponse }) {
   const [busy, setBusy] = useState(false);
@@ -57,50 +56,10 @@ export function ConnectCard({ me }: { me: MeResponse }) {
   );
 }
 
-const PERIODS = [7, 28, 90] as const;
-
-function Delta({ cur, prev }: { cur: number | null | undefined; prev: number | null | undefined }) {
-  const p = pctChange(cur, prev);
-  if (p === null) return null;
-  const up = p >= 0;
-  return (
-    <span className={`text-[11px] font-bold ${up ? "text-good" : "text-bad"}`}>
-      {up ? "▲" : "▼"} {Math.abs(p).toFixed(p !== 0 && Math.abs(p) < 10 ? 1 : 0)}%
-    </span>
-  );
-}
-
-function Kpi({ label, value, cur, prev, reason }: {
-  label: string; value: string | null; cur?: number | null; prev?: number | null; reason?: string;
-}) {
-  return (
-    <div className="rounded-[20px] bg-surface p-4">
-      <div className="text-xs font-medium text-muted">{label}</div>
-      {value !== null ? (
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-          <span className="tabular text-[22px] font-extrabold tracking-tight">{value}</span>
-          <Delta cur={cur} prev={prev} />
-        </div>
-      ) : (
-        <>
-          <div className="mt-1 text-[22px] font-extrabold text-surface-2">—</div>
-          <div className="mt-1 text-[11px] leading-tight text-muted">{reason ?? "Нет данных"}</div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function revenueReason(o: OverviewResponse): string | undefined {
-  const st = o.availability?.revenue?.status;
-  if (st === "requires_scope") return "Не выдано разрешение на финансовые данные";
-  if (st === "requires_monetization") return "Канал не в Партнёрской программе — YouTube не отдаёт доход";
-  return undefined;
-}
-
 export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => Promise<void> | void }) {
   const connected = me.youtube.status === "active";
-  const [days, setDays] = useState<(typeof PERIODS)[number]>(28);
+  // Home trend compares the last 28 days; period switching lives in Разделы → Аналитика.
+  const days = 28;
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -169,67 +128,10 @@ export function Overview({ me, onRefresh }: { me: MeResponse; onRefresh?: () => 
       {live && <Hero live={live} subs={snap?.hidden_subscriber_count ? null : snap?.subscriber_count ?? null} tz={tz}
         trend={trend} days={days} onPlay={openStory} />}
 
-      {data && (
-        <>
-          <SectionTitle>Аналитика</SectionTitle>
-          <Pills items={PERIODS.map((p) => [p, `${p} дней`] as const)} value={days} onChange={setDays} />
-          {data.period && (
-            <p className="mb-3 mt-2 px-1 text-[11px] text-muted">
-              {shortDate(data.period.start)} – {shortDate(data.period.end)} · сравнение с предыдущими {days} дн.
-              YouTube Analytics публикует данные с задержкой 1–3 дня.
-            </p>
-          )}
-          {!data.has_data && (
-            <Card><p className="text-sm text-muted">Аналитика ещё загружается. Первые данные появятся в течение 10 минут.</p></Card>
-          )}
-          {cur && prev && <AnalyticsGrid cur={cur} prev={prev} revenueReason={revenueReason(data)} />}
-
-          {data.series && data.series.length > 0 && (
-            <>
-              <SectionTitle hint="по дням">Просмотры</SectionTitle>
-              <Card>
-                {data.series.some((p) => p.views) ? (
-                  <DailyBars unit="просмотров"
-                    points={data.series.map((p) => ({ date: p.date, value: p.views, final: p.is_final }))} />
-                ) : (
-                  <p className="text-sm text-muted">
-                    За этот период YouTube Analytics пока показывает 0 просмотров. Для свежих видео данные приходят
-                    через 1–3 дня — смотрите блок «Сейчас».
-                  </p>
-                )}
-                <p className="mt-2 text-[11px] text-muted">Светлые столбцы — последние 7 дней, YouTube ещё может их уточнить.</p>
-              </Card>
-            </>
-          )}
-
-          <SectionTitle>Охват</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
-            <MetricTile label="Показы значков" unavailableReason="Нет в Analytics API; проверим Reporting API на следующем этапе" />
-            <MetricTile label="CTR значков" unavailableReason="Нет в Analytics API; проверим Reporting API на следующем этапе" />
-          </div>
-        </>
-      )}
     </PullToRefresh>
   );
 }
 
-function AnalyticsGrid({ cur, prev, revenueReason }: { cur: PeriodTotals; prev: PeriodTotals; revenueReason?: string }) {
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <Kpi label="Просмотры" value={num(cur.views)} cur={cur.views} prev={prev.views} />
-      <Kpi label="Время просмотра, ч" value={cur.watch_hours === null ? null : num(Math.round(cur.watch_hours * 10) / 10)}
-        cur={cur.watch_hours} prev={prev.watch_hours} />
-      <Kpi label="Подписчики, итог" value={signed(cur.subs_net) ?? null} cur={cur.subs_net} prev={prev.subs_net} />
-      <Kpi label="Ср. длительность" value={duration(cur.avg_view_duration_s)} reason="Нет просмотров за период" />
-      <Kpi label="Лайки" value={num(cur.likes)} cur={cur.likes} prev={prev.likes} />
-      <Kpi label="Поделились" value={num(cur.shares)} cur={cur.shares} prev={prev.shares} />
-      <Kpi label="Досмотр, %" value={cur.avg_view_pct === null ? null : `${cur.avg_view_pct.toFixed(1).replace(".", ",")}%`}
-        reason="Нет просмотров за период" />
-      <Kpi label="Доход, $" value={revenueReason ? null : cur.revenue === null ? null : cur.revenue.toFixed(2)}
-        cur={cur.revenue} prev={prev.revenue} reason={revenueReason} />
-    </div>
-  );
-}
 
 type Mode = "views" | "subs" | "likes" | "comments";
 const MODES: ReadonlyArray<readonly [Mode, string]> = [["views", "Просмотры"], ["subs", "Подписчики"], ["likes", "Лайки"], ["comments", "Комменты"]];

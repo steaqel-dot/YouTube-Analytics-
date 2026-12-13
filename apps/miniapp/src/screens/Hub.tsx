@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { apiGet, type AnalystResponse, type AudienceResponse, type MeResponse, type ReportsResponse, type VideoRow } from "../lib/api";
-import { compact } from "../lib/format";
+import { apiGet, type AnalystResponse, type AudienceResponse, type MeResponse, type OverviewResponse, type ReportsResponse, type VideoRow } from "../lib/api";
+import { compact, pctChange } from "../lib/format";
 import { haptic } from "../lib/telegram";
 import { Card } from "../design/ui";
 import { Icon } from "../design/icons";
 
-export type Section = "content" | "audience" | "analyst" | "reports";
-export const SECTION_TITLE: Record<Section, string> = { content: "Видео", audience: "Аудитория", analyst: "Аналитик", reports: "Отчёты" };
+export type Section = "content" | "stats" | "audience" | "analyst" | "reports";
+export const SECTION_TITLE: Record<Section, string> = { content: "Видео", stats: "Аналитика", audience: "Аудитория", analyst: "Аналитик", reports: "Отчёты" };
 
 const regionName = (() => {
   try { const dn = new Intl.DisplayNames(["ru"], { type: "region" }); return (c: string) => dn.of(c) ?? c; }
@@ -32,6 +32,13 @@ export function Hub({ me, open }: { me: MeResponse; open: (s: Section) => void }
   const audience = useQuiet<AudienceResponse>(on ? "/audience?period=28" : null);
   const analyst = useQuiet<AnalystResponse>(on ? "/analyst" : null);
   const reports = useQuiet<ReportsResponse>(on ? "/reports" : null);
+  const overview = useQuiet<OverviewResponse>(on ? "/overview?days=28" : null);
+  const statsHint = (() => {
+    const c = overview?.current?.views, p = overview?.previous?.views;
+    if (c === null || c === undefined) return null;
+    const ch = pctChange(c, p);
+    return `${compact(c)} просмотров за 28 дн${ch === null ? "" : ` · ${ch >= 0 ? "▲" : "▼"} ${Math.abs(ch).toFixed(0)}%`}`;
+  })();
 
   const live = (videos?.videos ?? []).filter((v) => !v.removed_at);
   const top = [...live].sort((a, b) => (b.view_count ?? -1) - (a.view_count ?? -1));
@@ -64,13 +71,15 @@ export function Hub({ me, open }: { me: MeResponse; open: (s: Section) => void }
         <Tile wide h={156} i={0} onClick={() => go("content")} bg="linear-gradient(140deg,#ff5c8a 0%,#c13cff 100%)"
           title="Видео" sub={live.length ? `${live.length} публикаций · лидер ${compact(top[0]?.view_count) ?? "—"}` : "Все публикации"}
           art={<Collage thumbs={top.slice(0, 3).map((v) => v.thumb)} />} />
-        <Tile h={150} i={1} onClick={() => go("audience")} bg="linear-gradient(140deg,#3b82f6 0%,#22d3ee 100%)"
+        <Tile h={150} i={1} onClick={() => go("stats")} bg="linear-gradient(140deg,#22c55e 0%,#0ea5e9 100%)"
+          title="Аналитика" sub={statsHint ?? "Итоги за период"} art={<Spark />} />
+        <Tile h={150} i={2} onClick={() => go("audience")} bg="linear-gradient(140deg,#3b82f6 0%,#22d3ee 100%)"
           title="Аудитория" sub={country ?? "Кто смотрит и откуда"} art={<Bars />} />
-        <Tile h={150} i={2} onClick={() => go("analyst")} bg="linear-gradient(140deg,#8b5cf6 0%,#3b82f6 100%)"
+        <Tile h={150} i={3} onClick={() => go("analyst")} bg="linear-gradient(140deg,#8b5cf6 0%,#3b82f6 100%)"
           title="Аналитик" sub={insights !== null ? `${insights} ${plural(insights, "вывод", "вывода", "выводов")} и прогнозы` : "Выводы и прогнозы"}
           art={<BigIcon name="analyst" fill />} />
-        <Tile wide h={96} i={3} onClick={() => go("reports")} bg="linear-gradient(140deg,#ffb36b 0%,#ff5c8a 100%)"
-          title="Отчёты в Telegram" sub={reportHint ? `Сводки: ${reportHint}` : "Сводки в чат с ботом"} art={<BigIcon name="overview" />} />
+        <Tile h={150} i={4} onClick={() => go("reports")} bg="linear-gradient(140deg,#ffb36b 0%,#ff5c8a 100%)"
+          title="Отчёты" sub={reportHint ? `В Telegram: ${reportHint}` : "Сводки в Telegram"} art={<BigIcon name="overview" />} />
       </div>
     </div>
   );
@@ -118,6 +127,17 @@ function Bars() {
         <span key={i} className="kairo-eq w-[7px] rounded-full bg-white/70" style={{ height: v * 0.7, animationDelay: `${i * 0.15}s` }} />
       ))}
     </div>
+  );
+}
+
+/** Rising line for the Аналитика card. */
+function Spark() {
+  return (
+    <svg className="pointer-events-none absolute bottom-3 right-3" width="96" height="56" viewBox="0 0 96 56" fill="none" aria-hidden>
+      <path d="M4 48 L22 36 L36 42 L54 22 L68 28 L90 6" stroke="white" strokeOpacity="0.75" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 48 L22 36 L36 42 L54 22 L68 28 L90 6 L90 56 L4 56 Z" fill="white" fillOpacity="0.15" />
+      <circle cx="90" cy="6" r="5" fill="white" />
+    </svg>
   );
 }
 

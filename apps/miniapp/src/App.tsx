@@ -11,6 +11,7 @@ import { Analyst } from "./screens/Analyst";
 import { Hub, SECTION_TITLE, type Section } from "./screens/Hub";
 import { Reports } from "./screens/Reports";
 import { VideoPage } from "./screens/VideoPage";
+import { Stats } from "./screens/Stats";
 import { Landing } from "./screens/Landing";
 import { Icon } from "./design/icons";
 
@@ -22,7 +23,7 @@ const TABS: { id: "overview" | "hub" | "settings"; label: string }[] = [
   { id: "hub", label: "Разделы" },
   { id: "settings", label: "Профиль" },
 ];
-const SECTIONS: Section[] = ["content", "audience", "analyst", "reports"];
+const SECTIONS: Section[] = ["content", "stats", "audience", "analyst", "reports"];
 const isSection = (t: Tab): t is Section => (SECTIONS as string[]).includes(t);
 
 /** Hash route: #/overview, #/hub, #/content… or #/video/<id> for a video's own page. */
@@ -139,6 +140,7 @@ export function App() {
         {tab === "content" && <Content me={me} />}
         {tab === "video" && videoId && <VideoPage key={videoId} me={me} videoId={videoId} />}
         {tab === "hub" && <Hub me={me} open={setTab} />}
+        {tab === "stats" && <Stats me={me} />}
         {tab === "audience" && <Audience me={me} />}
         {tab === "reports" && (
           <div>
