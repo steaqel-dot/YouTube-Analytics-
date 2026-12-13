@@ -53,7 +53,7 @@ export function PulseWave({ size = 320, energy = 0.5, mood = 0, ref }: {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     // Preferred path: GPU shader ("Моя волна"-style soft sun). The edge is soft anyway, so 1.5x is plenty.
-    const glDraw = noGL ? null : createWaveGL(c, Math.round(size * Math.min(1.5, window.devicePixelRatio || 1)));
+    const glDraw = noGL ? null : createWaveGL(c, Math.round(size * Math.min(1.25, window.devicePixelRatio || 1)));
     if (!noGL && !glDraw) { setNoGL(true); return; }
     if (glDraw) {
       let raf = 0, t = 0, last = performance.now(), m = moodRef.current, visible = true, beat = 1.5;
