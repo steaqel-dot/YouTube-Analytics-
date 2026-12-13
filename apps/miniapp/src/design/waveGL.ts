@@ -1,6 +1,6 @@
-// GPU renderer for the hero wave: a soft "sun" of flowing colour (yellow core, orange/pink/magenta
-// body, violet and cyan petals) whose edge is shaped by animated noise in polar coordinates, so it
-// breathes, grows lobes and throws soft rays. One full-screen quad, one fragment shader.
+// GPU renderer for the hero wave: a soft, smooth body of flowing colour (pink core, pink, violet,
+// blue, cyan accents) whose edge is shaped by slow noise in polar coordinates and whose colour bands
+// curl along a domain-warped flow field. One full-screen quad, one fragment shader.
 
 export interface WaveState { t: number; kick: number; mood: number; energy: number }
 
@@ -43,33 +43,35 @@ void main(){
   float r = length(uv);
   vec2 dir = uv / max(r, 1e-4);
 
-  // Smooth body warp + large lobes + finer rays (sampled on the unit circle, so seamless around).
-  float w1 = snoise(uv * 1.1 + vec2(t * 0.11, -t * 0.09));
-  float w2 = snoise(uv * 2.2 - vec2(t * 0.16, t * 0.13) + w1 * 0.6);
-  float lobes = snoise(dir * 1.2 + vec2(t * 0.10, t * 0.07)) + 0.45 * snoise(dir * 2.1 - vec2(t * 0.14, 0.0));
-  float rays = snoise(dir * 5.0 + vec2(0.0, t * 0.18)) * 0.7 + snoise(dir * 9.0 - vec2(t * 0.2, 0.0)) * 0.3;
-  float outer = smoothstep(0.25, 0.95, r);
-  float rr = r * (1.0 - 0.10 * kick) - 0.09 * w1 - 0.03 * w2 - 0.12 * lobes * outer - 0.012 * rays * outer;
+  // Domain-warped flow field: two layers of noise feeding each other give slow, liquid swirls.
+  vec2 q = vec2(snoise(uv * 0.65 + vec2(t * 0.13, -t * 0.10)), snoise(uv * 0.65 + vec2(-t * 0.11, t * 0.12) + 5.2));
+  float flow = snoise(uv * 0.9 + q * 0.7 + vec2(t * 0.07, 0.0));
+  // Edge: only broad lobes (sampled on the unit circle, seamless), no spikes -> smooth silhouette.
+  float lobes = snoise(dir * 0.9 + vec2(t * 0.16, t * 0.12)) + 0.35 * snoise(dir * 1.7 - vec2(t * 0.2, -t * 0.05));
+  float breathe = 0.035 * sin(t * 1.4) + 0.02 * sin(t * 2.3 + 1.0);
+  float outer = smoothstep(0.2, 0.95, r);
+  float rr = r * (1.0 - 0.12 * kick - breathe) - 0.06 * q.x - 0.11 * lobes * outer;
 
-  // Palette from the core outwards. mood > 0 warmer, mood < 0 cooler.
+  // Brand palette: soft pink core -> pink -> violet -> blue, cyan accents. mood tints warm/cold.
   float warm = clamp(mood, 0.0, 1.0), cold = clamp(-mood, 0.0, 1.0);
-  vec3 cCore = mix(vec3(1.0, 0.90, 0.16), vec3(0.85, 0.93, 1.0), cold);
-  vec3 cOrange = mix(vec3(1.0, 0.62, 0.12), vec3(0.62, 0.55, 1.0), cold);
-  vec3 cPink = mix(vec3(1.0, 0.24, 0.72), vec3(1.0, 0.18, 0.45), warm * 0.5);
-  vec3 cViolet = mix(vec3(0.58, 0.36, 1.0), vec3(0.32, 0.42, 1.0), cold);
-  vec3 cCyan = mix(vec3(0.20, 0.95, 0.95), vec3(0.25, 0.6, 1.0), cold);
+  vec3 cCore = mix(mix(vec3(1.0, 0.86, 0.94), vec3(1.0, 0.88, 0.80), warm), vec3(0.86, 0.92, 1.0), cold);
+  vec3 cPink = mix(mix(vec3(1.0, 0.36, 0.66), vec3(1.0, 0.42, 0.45), warm * 0.6), vec3(0.75, 0.45, 1.0), cold);
+  vec3 cViolet = mix(vec3(0.58, 0.36, 1.0), vec3(0.40, 0.40, 1.0), cold);
+  vec3 cBlue = mix(vec3(0.24, 0.48, 1.0), vec3(0.16, 0.62, 1.0), cold);
+  vec3 cCyan = vec3(0.36, 0.86, 1.0);
 
+  // Colour bands follow the flow, so they drift and curl inside the shape.
+  float band = rr + 0.08 * flow;
   vec3 col = cCore;
-  col = mix(col, cOrange, smoothstep(0.26, 0.50, rr + 0.04 * w2));
-  col = mix(col, cPink, smoothstep(0.42, 0.64, rr));
-  col = mix(col, cViolet, smoothstep(0.60, 0.82, rr) * 0.7);
-  // Cyan petals drifting through the outer band.
-  float petals = smoothstep(0.05, 0.8, snoise(uv * 0.95 + vec2(-t * 0.1, t * 0.08) + 3.7));
-  col = mix(col, cCyan, petals * smoothstep(0.46, 0.74, rr));
-  // Gentle highlight streaks inside the core.
-  col += 0.08 * snoise(uv * 3.0 + vec2(t * 0.2, 0.0)) * (1.0 - outer);
+  col = mix(col, cPink, smoothstep(0.08, 0.46, band));
+  col = mix(col, cViolet, smoothstep(0.38, 0.72, band));
+  col = mix(col, cBlue, smoothstep(0.62, 0.92, band));
+  float accent = smoothstep(0.25, 0.9, snoise(uv * 0.6 + q * 0.4 + vec2(-t * 0.09, t * 0.07) + 3.7));
+  col = mix(col, cCyan, accent * smoothstep(0.45, 0.8, rr) * 0.75);
+  // Soft sheen moving across the body.
+  col += 0.10 * smoothstep(0.3, 1.0, flow) * (1.0 - outer);
 
-  float alpha = 1.0 - smoothstep(0.56, 1.02, rr);
+  float alpha = 1.0 - smoothstep(0.58, 1.0, rr);
   alpha = alpha * alpha * (3.0 - 2.0 * alpha);
   alpha *= 1.0 - smoothstep(0.85, 1.2, r);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0) * alpha, alpha);
@@ -80,7 +82,7 @@ function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLSha
   if (!sh) return null;
   gl.shaderSource(sh, src);
   gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { console.warn("wave shader:", gl.getShaderInfoLog(sh)); gl.deleteShader(sh); return null; }
   return sh;
 }
 
