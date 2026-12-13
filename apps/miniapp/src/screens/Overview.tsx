@@ -34,7 +34,7 @@ export function ConnectCard({ me }: { me: MeResponse }) {
       </div>
       <p className="mt-2 text-sm text-muted">
         {me.setup.google_configured
-          ? "Откроется Safari: войдите в Google-аккаунт с каналом KAIRO WORLD и разрешите доступ на чтение. Потом вернитесь в Telegram."
+          ? "Откроется Safari: войдите в Google-аккаунт с вашим каналом и разрешите доступ на чтение. Потом вернитесь в Telegram."
           : "Ключи Google в секретах Supabase заданы неверно:"}
       </p>
       {!me.setup.google_configured && (
@@ -123,9 +123,9 @@ export function Overview({ me }: { me: MeResponse }) {
     <div>
       <div className="mt-3 px-1">
         <div className="text-[28px] font-extrabold leading-tight tracking-tight">
-          {me.channel?.title ?? (me.user.first_name ? `Привет, ${me.user.first_name}` : "Привет")}
+          {me.user.first_name ? `Привет, ${me.user.first_name}` : "Мой канал"}
         </div>
-        <div className="mt-0.5 text-sm font-medium text-muted">{me.channel?.handle ?? "Сводка канала"}</div>
+        <div className="mt-0.5 text-sm font-medium text-muted">Сводка канала</div>
       </div>
 
       {!connected && <ConnectCard me={me} />}

@@ -8,7 +8,7 @@ export function Landing() {
     <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-6 py-12">
       <Logo />
       <p className="text-[15px] leading-relaxed text-muted">
-        Частное приложение для аналитики YouTube-канала KAIRO WORLD. Работает только внутри Telegram и
+        Частное приложение для аналитики своего YouTube-канала. Работает только внутри Telegram и
         только для владельца канала.
       </p>
       <p className="text-[15px] leading-relaxed text-muted">

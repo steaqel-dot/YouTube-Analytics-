@@ -82,9 +82,9 @@ export function App() {
     <div className="flex h-full flex-col">
       <header className="flex items-center justify-between px-5 pb-1 pt-4">
         <Logo small />
-        <div className="max-w-[45%] truncate rounded-full bg-surface px-3 py-1.5 text-right text-xs font-semibold text-text/80">
-          {me.channel?.title ?? "Канал не подключён"}
-        </div>
+        {!me.channel && (
+          <div className="rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-text/80">Канал не подключён</div>
+        )}
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-24">
         {tab === "overview" && <Overview me={me} />}
@@ -119,7 +119,7 @@ export function Logo({ small = false }: { small?: boolean }) {
         <Icon name="play" size={small ? 14 : 20} fill className="text-white" />
       </div>
       <div className={`font-extrabold tracking-tight ${small ? "text-[17px]" : "text-2xl"}`}>
-        KAIRO <span className="kairo-gradient-text">Analytics</span>
+        Мой <span className="kairo-gradient-text">канал</span>
       </div>
     </div>
   );
